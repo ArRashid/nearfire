@@ -1,12 +1,12 @@
 <p align="center"><img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Nearfire: no internet, no mercy" width="820"></p>
 
-# Nearfire
+# Nearfire: offline LAN multiplayer shooter for Android
 
-> Realistic shooter for friends on the same Wi-Fi or hotspot. No internet, no account, no ads. For Android, made with Godot.
+> Free, open source FPS and third person shooter for friends on the same Wi-Fi or hotspot. Battle Royale, bots, no internet, no ads. Made with Godot 4. **[Website](https://arrashid.github.io/nearfire/)** · **[Download the APK](https://github.com/ArRashid/nearfire/releases/latest)**
 
 | Menu | Match | Loading |
 |---|---|---|
-| ![Main menu with a soldier in front of a train](fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg) | ![A match in Iron Valley with touch buttons](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Loading screen of Iron Valley](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) |
+| ![Main menu with a soldier in front of a train](fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg) | ![Battle Royale match in Iron Valley with touch buttons](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Loading screen of Iron Valley](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) |
 
 ## ⚡ Get it
 

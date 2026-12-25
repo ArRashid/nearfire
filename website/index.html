@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nearfire: offline LAN multiplayer shooter for Android, free</title>
+<meta name="description" content="Nearfire is a free, open source Android shooter for friends on the same Wi-Fi or hotspot. No internet, no ads. Battle Royale, bots, five maps, FPS and third person.">
+<link rel="canonical" href="https://arrashid.github.io/nearfire/">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="preload" as="image" href="img/nearfire-key-art.webp">
+<meta name="theme-color" content="#0e110d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nearfire">
+<meta property="og:title" content="Nearfire: offline LAN shooter for Android">
+<meta property="og:description" content="Fight friends on the same Wi-Fi. No internet. No mercy. Free and open source.">
+<meta property="og:url" content="https://arrashid.github.io/nearfire/">
+<meta property="og:image" content="https://arrashid.github.io/nearfire/img/nearfire-android-lan-shooter.jpg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": ["VideoGame", "MobileApplication"], "name": "Nearfire", "alternateName": ["Nearfire game", "Nearfire Android", "LAN Strike"], "url": "https://arrashid.github.io/nearfire/", "description": "Free, open source offline shooter for Android. Up to 8 players on the same Wi-Fi or hotspot, with bots, Battle Royale and Free for All.", "image": "https://arrashid.github.io/nearfire/img/nearfire-android-lan-shooter.jpg", "screenshot": "https://arrashid.github.io/nearfire/img/iron-valley-battle-royale.webp", "genre": ["Shooter", "Battle royale", "First-person shooter", "Third-person shooter"], "gamePlatform": "Android", "operatingSystem": "Android 7.0 or newer", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8}, "inLanguage": "en", "isAccessibleForFree": true, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "downloadUrl": "https://github.com/ArRashid/nearfire/releases/latest", "sameAs": ["https://github.com/ArRashid/nearfire"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I play Nearfire without internet?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. All phones only need the same Wi-Fi, or the hotspot of one phone. Matches run directly between the phones, and you can also play alone against bots."}}, {"@type": "Question", "name": "How do my friends join?", "acceptedAnswer": {"@type": "Answer", "text": "One player taps Host a match. The others tap Join nearby and scan the QR code on the host's screen. Everybody needs the same version of the game."}}, {"@type": "Question", "name": "How many people can play together?", "acceptedAnswer": {"@type": "Answer", "text": "Up to eight, people and bots together."}}, {"@type": "Question", "name": "Does it work over a mobile hotspot?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Turn on the hotspot on one phone and connect the others to it. No mobile data is used for the match."}}, {"@type": "Question", "name": "Is Nearfire free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It has no ads, no account, no purchases and no tracking. The code is open source under the GPL 3.0 licence."}}, {"@type": "Question", "name": "Which phones does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Android 7 or newer with a 64 bit ARM processor. There is no iPhone version."}}, {"@type": "Question", "name": "Why does Android warn me during the installation?", "acceptedAnswer": {"@type": "Answer", "text": "Because the app comes from GitHub and not from a store. Android asks you once to allow installing apps from your browser."}}]}]</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e110d;color:#f2f0e8;font:18px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+a{color:#ffc53d}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+header{background:linear-gradient(90deg,#0e110de6 15%,#0e110d33 70%),linear-gradient(0deg,#0e110d,#0e110d00 35%),url(img/nearfire-key-art.webp) 72% center/cover;padding:clamp(56px,11vw,130px) 0}
+header img{width:min(420px,80vw);height:auto;display:block}
+h1{font-size:clamp(1.5rem,3.6vw,2.3rem);line-height:1.2;max-width:19em;margin:26px 0 10px}
+header p{max-width:32em;margin:0 0 26px}
+h2{font-size:1.7rem;line-height:1.25;margin:60px 0 16px}
+h3{margin:0 0 4px;font-size:1.12rem}
+.tag{color:#ffc53d;font-weight:700}
+.btn{display:inline-block;padding:13px 26px;border-radius:5px;background:#ffc53d;color:#14170f;font-weight:700;text-decoration:none;margin:0 10px 10px 0}
+.btn.two{background:#f2f0e826;color:#f2f0e8}
+.btn:hover,.btn:focus-visible{filter:brightness(1.12)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px}
+figure{margin:0} figure img{width:100%;height:auto;border-radius:6px;display:block}
+figcaption{padding-top:8px;color:#b3b5a8} figcaption b{color:#f2f0e8}
+ol{padding-left:1.3em} li{margin-bottom:8px}
+details{border-top:1px solid #f2f0e829;padding:14px 0} summary{cursor:pointer;font-weight:600} details p{margin:8px 0 0;color:#cfd0c5}
+footer{margin-top:70px;padding:28px 0 44px;border-top:1px solid #f2f0e829;color:#b3b5a8}
+@media(max-width:700px){header{background:linear-gradient(#0e110dbf,#0e110dbf),linear-gradient(0deg,#0e110d,#0e110d00 35%),url(img/nearfire-key-art.webp) 72% center/cover}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<img src="img/nearfire-logo.webp" width="1110" height="161" alt="Nearfire">
+<h1>The offline multiplayer shooter for friends on the same Wi-Fi</h1>
+<p><span class="tag">No internet. No mercy.</span> One phone hosts, the others scan a QR code, and the match begins. Free and open source, for Android.</p>
+<a class="btn" href="https://github.com/ArRashid/nearfire/releases/latest">Download for Android</a>
+<a class="btn two" href="https://github.com/ArRashid/nearfire">Source code on GitHub</a>
+</div></header>
+<main class="wrap">
+<h2>What you get</h2>
+<div class="grid">
+<div><h3>LAN multiplayer for up to 8</h3>Play over a home Wi-Fi or a phone's hotspot. No server, no account, no mobile data.</div>
+<div><h3>Bots for playing alone</h3>Three levels, from easy to hard. They also fill empty places in a match with friends.</div>
+<div><h3>Battle Royale and Free for All</h3>Find weapons and stay ahead of the storm, or be the first to 20 eliminations.</div>
+<div><h3>First and third person</h3>Switch at any time. Scopes, grenades, jeeps, doors, crouching and crawling.</div>
+<div><h3>Your own controls</h3>Move and resize every touch button. Aim with the gyroscope if you like.</div>
+<div><h3>No ads, no tracking</h3>Nothing to buy. The camera is only used to scan a friend's QR code.</div>
+</div>
+<h2>How to play with friends without internet</h2>
+<ol>
+<li>Connect all phones to the same Wi-Fi, or to the hotspot of one phone.</li>
+<li>One player taps <b>Host a match</b> and chooses the mode and the map.</li>
+<li>The others tap <b>Join nearby</b> and scan the QR code.</li>
+<li>Everybody taps <b>Ready</b>, and the host starts the match.</li>
+</ol>
+<h2>Five maps</h2>
+<div class="grid">
+<figure><img src="img/iron-valley-battle-royale.webp" width="1200" height="540" loading="lazy" alt="Nearfire Battle Royale match on the map Iron Valley, soldier on railway tracks in front of a train"><figcaption><b>Iron Valley.</b> 160 metres of hills with a village, a fort and a freight train.</figcaption></figure>
+<figure><img src="img/dock-7-container-yard.webp" width="1200" height="540" loading="lazy" alt="Third person shooter match in a container yard"><figcaption><b>Dock 7.</b> A container yard with short distances.</figcaption></figure>
+<figure><img src="img/last-village.webp" width="1200" height="540" loading="lazy" alt="Soldier between village houses with two opponents ahead"><figcaption><b>Last Village.</b> Houses with rooms on a green.</figcaption></figure>
+<figure><img src="img/old-fort-desert.webp" width="1200" height="540" loading="lazy" alt="Desert fortress map with stone gate"><figcaption><b>Old Fort.</b> A desert fortress with courtyards.</figcaption></figure>
+<figure><img src="img/brick-street-city.webp" width="1200" height="540" loading="lazy" alt="City street map with brick buildings"><figcaption><b>Brick Street.</b> City crossroads and a factory hall.</figcaption></figure>
+</div>
+<h2>Questions</h2>
+<details><summary>Can I play Nearfire without internet?</summary><p>Yes. All phones only need the same Wi-Fi, or the hotspot of one phone. Matches run directly between the phones, and you can also play alone against bots.</p></details>
+<details><summary>How do my friends join?</summary><p>One player taps Host a match. The others tap Join nearby and scan the QR code on the host&#x27;s screen. Everybody needs the same version of the game.</p></details>
+<details><summary>How many people can play together?</summary><p>Up to eight, people and bots together.</p></details>
+<details><summary>Does it work over a mobile hotspot?</summary><p>Yes. Turn on the hotspot on one phone and connect the others to it. No mobile data is used for the match.</p></details>
+<details><summary>Is Nearfire free?</summary><p>Yes. It has no ads, no account, no purchases and no tracking. The code is open source under the GPL 3.0 licence.</p></details>
+<details><summary>Which phones does it run on?</summary><p>Android 7 or newer with a 64 bit ARM processor. There is no iPhone version.</p></details>
+<details><summary>Why does Android warn me during the installation?</summary><p>Because the app comes from GitHub and not from a store. Android asks you once to allow installing apps from your browser.</p></details>
+<h2>Help to build it</h2>
+<p>Nearfire is made with the Godot engine. Maps, models, sounds, code and tests on your phone are all welcome: read the <a href="https://github.com/ArRashid/nearfire/blob/main/CONTRIBUTING.md">contributor guide</a> or <a href="https://github.com/ArRashid/nearfire/issues">report a problem</a>.</p>
+</main>
+<footer><div class="wrap">Nearfire is free software under the <a href="https://github.com/ArRashid/nearfire/blob/main/LICENSE">GPL 3.0</a>. The authors of models, pictures and sounds are named in the <a href="https://github.com/ArRashid/nearfire/blob/main/assets/CREDITS.md">credits</a>. The game shows violence with moderate blood effects.</div></footer>
+</body>
+</html>

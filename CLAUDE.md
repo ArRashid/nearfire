@@ -22,6 +22,7 @@ LAN arena shooter for Android, with bots. Godot 4.8, typed GDScript, mobile rend
 | `maps/` | List of maps, base for houses, base for hills, Iron Valley, Dock 7, Last Village, Old Fort, Brick Street |
 | `match/` | Arena, map base, referee, weapons and bag, items, doors, vehicles |
 | `ui/` | Theme, loading screen, menu screens, HUD, bag, touch input |
+| `website/` | The page https://arrashid.github.io/nearfire/; a push to main publishes it |
 | `tests/`, `tools/` | Tests; checks and session script |
 
 ## Commands
