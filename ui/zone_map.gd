@@ -6,6 +6,8 @@ extends Control
 ## Metres from the middle to the edge of what is shown of a larger map.
 const WINDOW: float = 42.0
 const TEXT_SIZE: int = 13
+## Milliseconds from ring to ring while the circle closes.
+const PULSE_TIME: float = 1100.0
 
 ## The world goes from -half to +half on both axes.
 var half: float = 24.0
@@ -24,6 +26,8 @@ var next_zone: Vector3 = Vector3.ZERO
 var me: Vector2 = Vector2.ZERO
 var yaw: float = 0.0
 var has_zone: bool = false
+## The circle is getting smaller: rings run inwards from its edge.
+var closing: bool = false
 ## Where somebody fired a moment ago, and how strongly the mark still shows.
 var shots: Dictionary[Vector2, float] = {}
 
@@ -82,6 +86,9 @@ func _draw_zone(all: Rect2, per_metre: float) -> void:
 		draw_arc(centre, radius + width / 2.0, 0.0, TAU, 64, UiTheme.MAP_STORM, width)
 	if radius > 1.0:
 		draw_arc(centre, radius, 0.0, TAU, 64, UiTheme.MAP_ZONE, 2.0)
+		if closing:
+			var share: float = fposmod(Time.get_ticks_msec() / PULSE_TIME, 1.0)
+			draw_arc(centre, maxf(radius - share * size.x * 0.09, 0.5), 0.0, TAU, 64, Color(UiTheme.MAP_ZONE, 1.0 - share), 2.5)
 	var target: Vector2 = to_map(Vector2(next_zone.x, next_zone.y))
 	if next_zone.z > 0.0 and me.distance_to(Vector2(next_zone.x, next_zone.y)) > next_zone.z:
 		draw_dashed_line(to_map(me), target, Color.WHITE, 1.5, 5.0) # The way to safety.

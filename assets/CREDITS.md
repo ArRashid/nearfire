@@ -42,7 +42,7 @@ The export puts the licence into the APK, and Settings, Credits shows both to pl
 | `touch/icon_menu, icon_target` | Mobile Controls 1.0 | Kenney | https://opengameart.org/content/mobile-controls |
 | `sounds/click, back, confirmation, error, switch, tick, drop, maximize` | Interface Sounds | Kenney | https://opengameart.org/content/interface-sounds |
 | `guns/` | Ultimate Gun Pack | Quaternius | https://opengameart.org/content/low-poly-guns-pack |
-| `sounds/storm.ogg` | Rain + Long Thunder | CC0, see page | https://opengameart.org/content/rain-long-thunder |
+| `audio/rain.ogg`, `audio/thunder.ogg` | Rain + Long Thunder | CC0, see page | https://opengameart.org/content/rain-long-thunder |
 
 Only the muzzle brake and the grip of `guns/` are used.
 `brand/` (logo, icon, start and loading picture), `touch/icon_heal.png` and `touch/icon_view.png` were made for this project.
@@ -70,7 +70,7 @@ Button pictures under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). T
 | `effects/` | Made for this project by `tools/build_effect_pictures.py` |
 | `world/` wagons, track, buffer_stop, fence_field, power_pole, hay_bale, water_tower, barn, station, ruin | Made for this project by `tools/blender/build_valley.py` |
 | `surfaces/`, some of `world/` | `tools/tone_surfaces.py`: calmer colours; `tools/blender/paint_jeep.py`: jeep |
-| `audio/` | `tools/build_sounds.py`, `tools/build_more_sounds.py`, `tools/build_hit_sounds.py`: cut, levelled, seamless loops |
+| `audio/` | `tools/build_sounds.py`, `tools/build_more_sounds.py`, `tools/build_hit_sounds.py`, `tools/build_gun_sounds.py`, `tools/build_storm_sounds.py` (its gusts of wind are computed): cut, levelled, seamless loops |
 
 ## No longer used
 

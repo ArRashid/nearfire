@@ -105,6 +105,11 @@ func zone() -> Vector3:
 	return from_zone.lerp(to_zone, clampf((_age() - STAGES[stage][0]) / STAGES[stage][1], 0.0, 1.0))
 
 
+## True while the storm moves.
+func is_closing() -> bool:
+	return stage >= 0 and _age() >= STAGES[stage][0] and _age() < STAGES[stage][0] + STAGES[stage][1]
+
+
 ## Metres outside the safe circle; negative inside.
 func depth(at: Vector3) -> float:
 	var now: Vector3 = zone()
@@ -168,6 +173,7 @@ func show(delta: float) -> void:
 	var me: Fighter = _arena.controller.viewed
 	_map.zone = zone()
 	_map.next_zone = to_zone
+	_map.closing = is_closing()
 	if stage >= 0 and not _announced and _age() >= STAGES[stage][0] and _arena.time_left > 0.0:
 		_announced = true
 		_arena.announce("The storm is moving")

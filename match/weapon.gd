@@ -80,7 +80,7 @@ var _folded: Dictionary[Mesh, Mesh] = {}
 static func of(id: int) -> Weapon:
 	if _all.is_empty():
 		_all = [
-			_make("Rifle", "arms/rifle.glb", "rifle", 2, {
+			_make("Rifle", "arms/rifle.glb", "rifle", 4, {
 				damage = 14, interval = 1.0 / 6.0, automatic = true, magazine = 30, reload = 1.6,
 				reach = 120.0, near = 20.0, bot_reach = 34.0,
 				far_damage = 0.6, spread = 0.8, aim_spread = 0.25, bloom = 0.15, kick = 0.008, kick_side = 0.004,

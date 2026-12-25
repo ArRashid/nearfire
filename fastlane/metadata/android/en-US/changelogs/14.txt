@@ -1,0 +1,5 @@
+* Every gun has its own sound: a dry pistol, a hard rifle, a deep shotgun, a sniper that echoes over the hills
+* You can hear from far away which gun is firing
+* New storm: a dark front with dust, black clouds, heavy rain, lightning and thunder
+* The small map shows when the zone is closing
+* No more rain inside houses

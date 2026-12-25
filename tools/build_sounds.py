@@ -1,7 +1,7 @@
 """Cuts the downloaded recordings into the sounds the game uses: assets/audio.
 
 Usage: python -I tools/build_sounds.py <download folder>/snd assets/audio
-Needs numpy, scipy and soundfile. More sounds: build_more_sounds.py
+Needs numpy, scipy and soundfile. More: build_more_sounds.py, build_gun_sounds.py, build_storm_sounds.py
 """
 import os
 import sys
@@ -13,17 +13,6 @@ GUNS = "the-free-firearm-sound-library/x/Prepared SFX Library/"
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sound_tools import RATE, band, cut, load, mix, punch, save, speed  # noqa: E402
-
-# Shots: near ones, and the same guns from the distance
-for name, near, takes, far, far_at, drive, length in (
-        ("rifle", "AR-15/D_32P", (0.70, 5.65), "AR-15/D_24P", 0.55, 7.0, 0.9),
-        ("pistol", "Walther PPQ/X_39P", (1.41, 6.44, 10.66), "Walther PPQ/X_31P", 1.08, 6.0, 0.7),
-        ("shotgun", "Nova/O_21P", (0.43, 3.46), "Nova/O_17P", 0.69, 9.0, 1.2),
-        ("sniper", "Mosin Nagant/M_21P", (1.03, 5.01, 9.15), "Mosin Nagant/M_26P", 1.14, 9.0, 1.6)):
-    x = load(GUNS + near)
-    for number, at in enumerate(takes):
-        save(f"{name}_{number + 1}", punch(cut(x, at - 0.006, length, length * 0.6), drive))
-    save(f"{name}_far", band(punch(cut(load(GUNS + far), far_at - 0.006, 1.7, 1.2), 5.0), 60, 1700), 0.8)
 
 # Steps
 steps = "fantozzis-footsteps-grasssand-stone/x/Fantozzi-footsteps/flac/Fantozzi-"

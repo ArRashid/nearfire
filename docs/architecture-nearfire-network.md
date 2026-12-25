@@ -53,7 +53,8 @@ flowchart LR
 | `modes/game_modes.gd` | List of modes players can choose |
 | `modes/free_for_all.gd` | First to 20 eliminations |
 | `modes/battle_royale.gd` | One life; host picks each next circle, all devices compute the edge from the match time |
-| `modes/storm.gd` | Cloud wall, fog, rain, lightning, sound; looks only |
+| `modes/storm.gd` | Storm: when and where its parts show, fog, sun, sound; looks only |
+| `modes/storm_parts.gd` | Shaders and meshes of the storm: front, clouds, rain, dust, lightning |
 | `match/arena_map.gd` | Base of every map: start places, pads, doors, path grid |
 | `maps/game_maps.gd` | List of maps, and which mode they do not fit |
 | `maps/house_map.gd` | Base of maps with houses to walk through, drawn as text plans |

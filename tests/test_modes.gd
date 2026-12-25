@@ -144,12 +144,14 @@ func test_storm_moves_and_hurts() -> void:
 	_arena.time_left -= BattleRoyale.PEACE
 	check(mode.news_line().contains("Storm in"), "the wait is shown")
 	equal(mode.zone().z, _arena.map.circles[0], "no storm yet")
+	check(not mode.is_closing(), "it waits")
 	_put(_me, Vector3(mode.to_zone.x, 0.1, mode.to_zone.y))
 	var away: Vector3 = Vector3(-signf(mode.to_zone.x) * 20.5, 0.1, -signf(mode.to_zone.y) * 20.5)
 	_put(_arena.fighters[-1], away)
 	_arena.time_left -= (BattleRoyale.STAGES[0][0] + BattleRoyale.STAGES[0][1] - 1.5
 			- BattleRoyale.PEACE)
 	await _wait(1.2)
+	check(mode.is_closing(), "the small map knows that it moves")
 	check(mode.zone().z < 19.0, "the circle has closed: %.1f" % mode.zone().z)
 	check(_arena.fighters[-1].health < 100, "hurt outside")
 	equal(_me.health, 100, "safe inside")
@@ -157,6 +159,29 @@ func test_storm_moves_and_hurts() -> void:
 	await until(func() -> bool: return mode.stage == 1, "the next circle follows")
 	check(Vector2(mode.to_zone.x - mode.from_zone.x, mode.to_zone.y - mode.from_zone.y).length()
 			+ mode.to_zone.z <= mode.from_zone.z + 0.01, "it lies inside the last one")
+
+
+func test_storm_brings_dark_weather_and_lightning() -> void:
+	var mode: BattleRoyale = await _start_royale(1)
+	var storm: Storm = _arena.find_children("*", "Storm", true, false)[0]
+	mode.from_zone = Vector3(0.0, 0.0, 9.0)
+	mode.to_zone = mode.from_zone
+	_referee.records[1].protected_until = INF
+	_put(_me, Vector3(0.0, 0.1, 0.0))
+	await _wait(1.0)
+	var sun: float = storm._sun.light_energy
+	check(not storm._sky.visible, "the sky is clear in the circle")
+	_put(_me, _arena.map.on_ground(Vector3(20.0, 0.0, 20.0)) + Vector3.UP * 0.1)
+	await _wait(1.5)
+	check(storm._sky.visible and storm._sun.light_energy < sun * 0.3, "dark outside")
+	check(storm._rain[0].visible, "it rains in the open")
+	for i: int in 20:
+		storm._strike(_me.position, 5.0)
+		check(storm._bolt.mesh.get_aabb().size.y > 10.0, "a bolt from the clouds to the ground")
+	storm._roof = true
+	storm._roof_clock = INF
+	await _wait(0.5)
+	check(not storm._rain[0].visible, "but not under a roof")
 
 
 func test_bots_run_from_the_storm() -> void:

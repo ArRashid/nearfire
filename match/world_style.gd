@@ -2,6 +2,10 @@ class_name WorldStyle
 ## The game's look in one place: photographed surfaces, a real sky, late afternoon sun.
 
 const STORM_FOG: Color = Color("4a4d57")
+const STORM_DARK: Color = Color("2b2e35")
+const STORM_LIT: Color = Color("868a94")
+## Lightning.
+const BOLT: Color = Color("dfe6ff")
 const RAIN: Color = Color(0.8, 0.85, 0.92, 0.35)
 const AMBIENT: Color = Color("8f8a80")
 const LAMP: Color = Color("ffe6c0")

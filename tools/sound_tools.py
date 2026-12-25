@@ -55,7 +55,7 @@ def mix(*parts):
 
 # Loops and long sounds. Every start of an .ogg costs a phone milliseconds, so the short
 # sounds that shots and steps start many times a second are .wav, which Godot imports smaller.
-OGG = ("heartbeat", "breath", "engine", "engine_start", "city", "desert", "outdoors", "explosion", "explosion_far")
+OGG = ("heartbeat", "breath", "engine", "engine_start", "city", "desert", "outdoors", "explosion", "explosion_far", "rain", "thunder")
 
 
 def save(name, x, peak=0.9):

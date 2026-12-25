@@ -34,7 +34,7 @@ LAN arena shooter for Android, with bots. Godot 4.8, typed GDScript, mobile rend
 | Two devices on one PC | Run `godot --path . --script tools/play_session.gd -- host` and the same with `join`, together |
 | Pictures of all screens | `godot --path . --resolution 1600x720 --script tools/show_screens.gd -- wide` |
 | Pictures of Battle Royale | The same with `tools/show_royale.gd` |
-| Rebuild soldiers, guns, props, sounds | `tools/blender/*.py` in Blender, `tools/build_sounds.py`, `tools/build_more_sounds.py`; then `python tools/set_imports.py` and import |
+| Rebuild soldiers, guns, props, sounds | `tools/blender/*.py` in Blender, `tools/build_sounds.py`, `tools/build_more_sounds.py`, `tools/build_gun_sounds.py`, `tools/build_storm_sounds.py`; then `python tools/set_imports.py` and import |
 | Rebuild the hills after moving things in `maps/valley_map.gd` | `godot --headless --path . --script tools/build_valley.gd` |
 | Rebuild logo, icons, start picture | `python tools/build_brand.py <Barlow-ExtraBold.ttf>`; loading picture: `godot --path . --script tools/make_key_art.gd` |
 | After a map got new models or pictures | `godot --headless --path . --script tools/list_map_files.gd` |

@@ -36,6 +36,19 @@ func after_each() -> void:
 	await until(func() -> bool: return tree.current_scene is Menu, "back to menu")
 
 
+func test_every_gun_has_its_own_voice() -> void:
+	var heard: Array[AudioStream] = []
+	var echoes: Array[float] = []
+	for id: int in [Weapon.Id.PISTOL, Weapon.Id.RIFLE, Weapon.Id.SCATTER, Weapon.Id.MARKSMAN]:
+		var weapon: Weapon = Weapon.of(id)
+		for sound: AudioStream in weapon.sounds + ([weapon.far_sound, weapon.reload_sound] as Array[AudioStream]):
+			check(sound != null and not heard.has(sound), "%s shares no sound" % weapon.title)
+			heard.append(sound)
+		echoes.append(weapon.sounds[0].get_length())
+	for i: int in range(1, echoes.size()):
+		check(echoes[i] > echoes[i - 1], "heavier guns echo longer")
+
+
 func test_weapon_timing() -> void:
 	var weapons: WeaponState = WeaponState.new()
 	var shots: int = 0
