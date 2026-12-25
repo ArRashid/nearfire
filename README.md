@@ -13,9 +13,10 @@
 | Source | Updates | Needs |
 |---|---|---|
 | [GitHub releases](https://github.com/ArRashid/nearfire/releases/latest) | The game tells you and installs after you agree | Android 7 or newer, 64 bit |
-| F-Droid | Planned; F-Droid will update it | The same |
+| [Our repo for the F-Droid app](https://arrashid.gitlab.io/fdroid/repo?fingerprint=42C225A5E328D3C0A3BC96B7F3B6A9546F1EDDA52587545A4E62D2B981C6D92C) | The F-Droid app updates it, within about a day | The same, and the F-Droid app |
+| Main catalogue of F-Droid | Planned | The same |
 
-⚠️ Both are signed with different keys. To change from one to the other, remove the game first. They can play together if the versions fit.
+The first two are the same file, so you can change between them freely. ⚠️ The main catalogue will use its own key: to change to it, remove the game first. All can play together if the versions fit.
 
 ## 🎯 What is in it
 

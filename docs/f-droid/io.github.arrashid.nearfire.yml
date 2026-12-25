@@ -1,6 +1,9 @@
 Categories:
-  - Games
+  - Action Game
+  - Shooter Game
 License: GPL-3.0-or-later
+AuthorName: ArRashid
+WebSite: https://arrashid.github.io/nearfire/
 SourceCode: https://github.com/ArRashid/nearfire
 IssueTracker: https://github.com/ArRashid/nearfire/issues
 Changelog: https://github.com/ArRashid/nearfire/releases
@@ -13,12 +16,11 @@ Repo: https://github.com/ArRashid/nearfire.git
 Builds:
   - versionName: 0.12.1
     versionCode: 14
-    commit: FULL_HASH_OF_THE_TAGGED_COMMIT
+    commit: 93fd3aa57a1490e25cea7ef0c22eeb0687a52d35
     timeout: 14400
     sudo:
       - apt-get update
-      - apt-get install -y pkgconf scons g++ libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev
-        libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev
+      - apt-get install -y pkgconf scons g++ python3-zstandard
     output: build/Nearfire-fdroid.apk
     srclibs:
       - Godot@6b1d9928daae3867beddb1110a99468b4b09cf34
@@ -29,17 +31,17 @@ Builds:
       - export SCONS="scons -j `nproc` verbose=no warnings=no progress=no"
       - pushd $$Godot$$
       - $SCONS target=editor platform=linuxbsd
-      - $SCONS target=template_release platform=android arch=arm64 production=yes swappy=no generate_android_binaries=yes
-        generate_apk=yes
+      - $SCONS target=template_release platform=android arch=arm64 production=yes
+        swappy=no generate_android_binaries=yes generate_apk=yes
       - popd
       - mv $$Godot$$/bin/android_release.apk ./android_release.apk
       - export GODOT=$$Godot$$/bin/godot.linuxbsd.editor.x86_64
+      - mkdir -p ~/.config/godot build
+      - printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path
+        = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME"
+        > ~/.config/godot/editor_settings-4.8.tres
       - $GODOT --headless --import
-      - export GODOT_CFG=$(ls ~/.config/godot/editor_settings-*.tres)
-      - sed -i -e '/^export\/android\/java_sdk_path/d' -e '/^export\/android\/android_sdk_path/d' $GODOT_CFG
-      - echo "export/android/java_sdk_path = \"$JAVA_HOME\"" >> $GODOT_CFG
-      - echo 'export/android/android_sdk_path = "$$SDK$$"' >> $GODOT_CFG
-      - mkdir -p build
+      - $GODOT --headless --import
       - $GODOT --headless --export-release "F-Droid" build/Nearfire-fdroid.apk
     ndk: 29.0.14206865
 

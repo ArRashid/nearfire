@@ -88,12 +88,23 @@ gh release create v<version> build/Nearfire-<version>.apk --notes-file fastlane/
 | The game finds no update | The tag must be `v1.2.3`, the file `Nearfire-1.2.3.apk`, and the release no draft or pre-release |
 | Workflow: key or password missing | The two secrets are not set |
 
-### Bring it to F-Droid
+### Our own F-Droid repo
+
+| What | Where |
+|---|---|
+| Address for players | https://arrashid.gitlab.io/fdroid/repo |
+| Source, list of games, how to add one | https://gitlab.com/ArRashid/fdroid |
+| Update | By itself once a day; at once: run the pipeline there by hand |
+| Key of the repo | `fdroid-repo.keystore` beside the release key; copies are in the protected CI variables |
+
+### Bring it to the main catalogue of F-Droid
+
+⚠️ F-Droid asks for 6 months of public development (from 2026-12-25) or proof that the app has users.
 
 | # | Step | Result |
 |---|---|---|
 | 1 | The first release is public on GitHub, with its tag | F-Droid can read the source |
-| 2 | Fork https://gitlab.com/fdroid/fdroiddata, copy `docs/f-droid/io.github.arrashid.nearfire.yml` to `metadata/`, fill in `commit` | |
+| 2 | Fork https://gitlab.com/fdroid/fdroiddata, copy `docs/f-droid/io.github.arrashid.nearfire.yml` to `metadata/`, set version and `commit` to the newest release | |
 | 3 | Run `fdroid lint` and `fdroid build` for the app, or let the pipeline of the merge request do it | Pipeline is green |
 | 4 | Open the merge request and answer the questions of the reviewers | The game appears some days after the merge |
 
