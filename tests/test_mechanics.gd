@@ -94,9 +94,11 @@ func test_spread_and_recoil() -> void:
 	var pitch: float = _me.pitch
 	for i: int in 3:
 		_controller._try_fire()
-		await _wait(0.18)
+		var ready_at: float = _controller._now + 0.18 # In time of the game: a busy computer lags behind the clock.
+		await until(func() -> bool: return _controller._now >= ready_at, "the next shot is ready")
 	check(_me.pitch > pitch, "recoil lifts the view")
 	check(weapons.spread(_controller._now, _me) > hip * 0.8, "rapid fire spreads")
+	equal(weapons.ammo(), 27, "three shots")
 	equal(_referee.records[1].weapons.ammo(), 27, "host counted the same three shots")
 	# Semi-automatic: one shot per press, however long it is held.
 	_controller.press(&"swap")
