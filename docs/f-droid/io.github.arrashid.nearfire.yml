@@ -24,6 +24,8 @@ Builds:
     output: build/Nearfire-fdroid.apk
     srclibs:
       - Godot@6b1d9928daae3867beddb1110a99468b4b09cf34
+    prebuild: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+      "cmdline-tools;latest"
     build:
       - export ANDROID_NDK_ROOT=$$NDK$$
       - export ANDROID_HOME=$$SDK$$
