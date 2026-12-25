@@ -1,0 +1,27 @@
+name: Something is broken
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: 1. I hosted a match on Iron Valley. 2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings, Credits, first line
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did you get the game?
+      options: [GitHub, F-Droid, Built from source]

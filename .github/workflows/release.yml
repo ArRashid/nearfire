@@ -1,0 +1,61 @@
+# A tag such as v0.12.1 builds the signed app and puts it on the release page.
+# The game itself looks there for updates.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+  TEMPLATES_SHA256: b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Godot and its export templates
+        run: |
+          curl -sSfL "$GODOT/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl -sSfL "$GODOT/Godot_v4.8-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot.zip" | sha256sum -c
+          echo "$TEMPLATES_SHA256  $RUNNER_TEMP/templates.tpz" | sha256sum -c
+          mkdir -p "$HOME/bin" "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$HOME/bin/godot"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/templates" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > "$HOME/.config/godot/editor_settings-4.8.tres"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Build the signed app
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEARFIRE_KEYSTORE_BASE64 }}
+          NEARFIRE_KEYSTORE_PASSWORD: ${{ secrets.NEARFIRE_KEYSTORE_PASSWORD }}
+        run: |
+          $env:NEARFIRE_KEYSTORE = "$env:RUNNER_TEMP/release.keystore"
+          [IO.File]::WriteAllBytes($env:NEARFIRE_KEYSTORE, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+          try { ./tools/build_release.ps1 -Tag $env:GITHUB_REF_NAME; $code = $LASTEXITCODE }
+          finally { Remove-Item $env:NEARFIRE_KEYSTORE }
+          exit $code
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(grep -m1 -oP '^version/code=\K\d+' export_presets.cfg)
+          gh release create "$GITHUB_REF_NAME" "build/Nearfire-${GITHUB_REF_NAME#v}.apk" --verify-tag \
+            --title "Nearfire ${GITHUB_REF_NAME#v}" --notes-file "fastlane/metadata/android/en-US/changelogs/$code.txt"

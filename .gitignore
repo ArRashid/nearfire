@@ -1,0 +1,30 @@
+.godot/
+/build/
+export_credentials.cfg
+*.log
+*.tmp
+.env
+.env.*
+/.claude/settings.local.json
+Thumbs.db
+Desktop.ini
+
+# Android build output and template
+/android/
+*.apk
+*.aab
+*.idsig
+
+# Signing keys and secrets
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+google-services.json
+
+# Editor and local settings
+.vscode/
+.idea/
+.DS_Store

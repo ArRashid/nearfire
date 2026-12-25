@@ -1,0 +1,21 @@
+Nearfire is a realistic shooter for friends in the same room. One phone hosts, the others scan a QR code, and the match begins. No internet, no account, no ads, no tracking.
+
+<b>Play</b>
+* Up to 8 players and bots, on the same Wi-Fi or on a phone's hotspot
+* Alone against bots with three levels
+* Free for All and Battle Royale with a closing storm
+* Five maps, from a container yard to a valley with a freight train
+* First and third person, scopes, grenades, jeeps, doors, crouching and crawling
+* Damage depends on the weapon, the distance and where you hit
+
+<b>Make it yours</b>
+* Move and resize every button
+* Choose your soldier, uniform and weapon finish
+* Aim with the gyroscope
+
+<b>Permissions</b>
+* Camera: only to scan a friend's QR code
+* Network: only to find and reach other players nearby
+* Vibration: a short tick when you press a button
+
+The game contains violence with moderate blood effects.

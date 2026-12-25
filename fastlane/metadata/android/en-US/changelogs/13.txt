@@ -1,0 +1,6 @@
+LAN Strike is now Nearfire.
+* New name, logo, colours, letters and menu
+* Loading screen with map, tip and progress
+* The version from GitHub can update itself
+* Clear icons on all buttons: a bullet to fire, a scope to aim
+The app is new for your phone: remove LAN Strike by hand.
