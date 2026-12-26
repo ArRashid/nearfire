@@ -26,6 +26,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the release tags, to compare the version code
+        run: git fetch --depth=1 origin '+refs/tags/v*:refs/tags/v*'
       - name: Get Godot and its export templates
         run: |
           curl -sSfL "$GODOT/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"

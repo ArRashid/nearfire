@@ -2,7 +2,7 @@
 title: runbook-nearfire-release
 status: draft
 author: Game Team
-lastupdate: 2026-12-25
+lastupdate: 2026-12-26
 reviewby: 2027-06-25
 system: Nearfire
 tags: [runbook, release, github, f-droid, signing]
@@ -58,10 +58,18 @@ flowchart LR
 | 1 | Raise `config/version` in `project.godot`, and `version/name` and `version/code` in **both** presets of `export_presets.cfg` | `test_update` passes |
 | 2 | Write `fastlane/metadata/android/en-US/changelogs/<code>.txt`, at most 500 characters, and a row in `CHANGELOG.md` | Players read it in the update screen |
 | 3 | `pwsh tools/run_checks.ps1` | `0 failed` everywhere |
-| 4 | `pwsh tools/build_release.ps1`, then try the app on a phone | `Built .../Nearfire-<version>.apk` |
+| 4 | `git fetch --tags`, `pwsh tools/build_release.ps1` (needs the internet), then try the app on a phone | `Built .../Nearfire-<version>.apk` |
 | 5 | Commit, then `git tag v<version>` and `git push origin main v<version>` | The workflow "Release" starts |
 
-Without the workflow, the file of step 4 can be published by hand:
+The build stops before anything is published when:
+
+| Check | Stops when |
+|---|---|
+| Key | The certificate is not the one in `tools/release_checks.ps1` (the same as in `games.json` of our F-Droid repo) |
+| Version code | It is not higher than in the release before, it has no changelog, or the tags cannot be read |
+| Output of Godot | An import or the export says `ERROR:` or ends with a bad exit code |
+
+Without the workflow, the file of step 4 can be published by hand, but only if step 4 ended with `Built`:
 
 ```powershell
 gh release create v<version> build/Nearfire-<version>.apk --notes-file fastlane/metadata/android/en-US/changelogs/<code>.txt
@@ -88,6 +96,10 @@ gh release create v<version> build/Nearfire-<version>.apk --notes-file fastlane/
 | "Invalid package" on ColorOS after an update inside the game | Seen with 0.12.0 on ColorOS 16, cause not proven; the same file installs on plain Android 16. Install it with the browser from the release page |
 | The game finds no update | The tag must be `v1.2.3`, the file `Nearfire-1.2.3.apk`, and the release no draft or pre-release |
 | Workflow: key or password missing | The two secrets are not set |
+| "Signed with the wrong key" | Use the real release key. Never change the expected certificate to make this pass |
+| "Version code ... is not higher" | Step 1 was forgotten: raise `version/code` in both presets, write its changelog, commit, delete the tag and set it again |
+| "Cannot read the release tags" or "Cannot read the version code" | No connection to GitHub, or old tags: run `git fetch --tags` and try again |
+| "Godot reported errors" | Repair the cause. Only a line proven harmless by a real run goes into `$HarmlessErrors` in `tools/release_checks.ps1` |
 
 ### Our own F-Droid repo
 
