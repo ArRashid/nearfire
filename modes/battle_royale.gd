@@ -162,7 +162,7 @@ func on_told(arena: Arena, news: Array) -> void:
 	stage = news[0]
 	from_zone = news[1]
 	to_zone = news[2]
-	_began = arena.time_left
+	_began = news[3]
 	_announced = false
 	if stage > 0:
 		arena.announce("New safe zone on the map")
@@ -189,7 +189,7 @@ func _start_stage(referee: Referee) -> void:
 	# The next circle lies inside this one and never far outside the map.
 	middle += Vector2.from_angle(randf() * TAU) * sqrt(randf()) * (minf(to_zone.z, _arena.map.half) - radius)
 	middle = middle.limit_length(_arena.map.half * 0.6)
-	referee.tell([stage + 1, to_zone, Vector3(middle.x, middle.y, radius)])
+	referee.tell([stage + 1, to_zone, Vector3(middle.x, middle.y, radius), _arena.time_left])
 
 
 func _age() -> float:

@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal paused_changed(paused: bool)
 
+## Milliseconds in which a second "back" opens the menu, and in which it is still the same one.
+const BACK_AGAIN: int = 2500
+const SAME_BACK: int = 200
 const MENU_ICON: Texture2D = preload("res://assets/touch/icon_menu.png")
 
 var touch: TouchControls = TouchControls.new()
@@ -13,6 +16,7 @@ var _root: Control = Control.new()
 var _loading: Label = Label.new()
 var _menu_button: Button = Button.new()
 var _finished: bool = false
+var _last_back: int = -100000
 var _center: CenterContainer = CenterContainer.new()
 var _pause: PanelContainer = PanelContainer.new()
 var _pause_main: MenuScreen = MenuScreen.new()
@@ -45,15 +49,30 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and LayoutEditor.active == null:
-		if _bag.visible:
-			toggle_bag()
-		else:
-			_toggle_pause()
+		_go_back()
+
+
+## A thumb that starts at the edge of the screen is a "back" swipe for Android. One of them in a
+## fight is an accident, two are not. Android can report the same one twice at once.
+func _go_back() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_back < SAME_BACK:
+		return
+	var again: bool = now - _last_back < BACK_AGAIN
+	_last_back = now
+	if _bag.visible:
+		toggle_bag()
+	elif combat.visible and not again:
+		combat.say("Go back once more for the menu")
+	else:
+		_toggle_pause()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if _bag.visible:
+		if OS.has_feature("mobile"):
+			_go_back()
+		elif _bag.visible:
 			toggle_bag()
 		else:
 			_toggle_pause()

@@ -1,7 +1,7 @@
 class_name NetConfig
 ## Shared network constants. Bump PROTOCOL whenever an RPC or packet layout changes.
 
-const PROTOCOL: int = 10
+const PROTOCOL: int = 11
 const GAME_PORT: int = 24570
 const DISCOVERY_PORT: int = 24571
 const DISCOVERY_MAGIC: String = "nearfire"
@@ -13,7 +13,15 @@ const MAX_NAME_LENGTH: int = 14
 
 const JOIN_TIMEOUT: float = 6.0
 const REGISTER_TIMEOUT: float = 5.0
-const LOAD_TIMEOUT: float = 20.0
+## Slow phones need long for a big map.
+const LOAD_TIMEOUT: float = 60.0
+## A device may be silent this long before it is out: a call, another app, a gap in the Wi-Fi.
+## ENet itself would give up after 5.
+const PATIENCE: float = 60.0
+## Milliseconds of silence after which lost messages are asked for again.
+const GAP: int = 1000
+## Far more than a match sends in PATIENCE.
+const MAX_WAITING_EVENTS: int = 6000
 const SNAPSHOT_INTERVAL: float = 1.0 / 30.0
 
 ## x, y, z, yaw, pitch, grounded, posture (see Fighter.posture)

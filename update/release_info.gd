@@ -60,7 +60,7 @@ static func numbers_of(text: String) -> PackedInt32Array:
 func is_newer_than(other: String) -> bool:
 	var mine: PackedInt32Array = numbers_of(version)
 	var theirs: PackedInt32Array = numbers_of(other)
-	if theirs.is_empty():
+	if mine.is_empty() or theirs.is_empty():
 		return false
 	for i: int in 3:
 		if mine[i] != theirs[i]:

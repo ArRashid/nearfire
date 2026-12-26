@@ -45,6 +45,8 @@ const MAX_SPEED: float = 14.0
 const GRENADE_SIZE: float = 0.06
 ## Slow checks run on every 6th physics frame.
 const SLOW_CHECK: int = 6
+## Seconds between two looks at the clock, for devices that were away.
+const CLOCK_EVERY: float = 1.0
 
 
 class Record:
@@ -80,6 +82,7 @@ var _pad_ready_at: Array[float] = []
 ## tick -> { id: position }, as sent to the clients.
 var _history: Dictionary[int, Dictionary] = {}
 var _latest_tick: int = 0
+var _next_clock: float = 0.0
 ## Grenades in the air: [blast time, thrower id, position]
 var _grenades: Array[Array] = []
 var _next_loot: int = FIRST_LOOT
@@ -162,6 +165,9 @@ func _physics_process(delta: float) -> void:
 			_send_bag(id)
 		_bags_to_send.clear()
 		_check_end()
+		if _now >= _next_clock:
+			_next_clock = _now + CLOCK_EVERY
+			Net.send_event([Messages.Event.CLOCK, _arena.time_left, _latest_tick])
 
 
 # --- Requests ----------------------------------------------------------------

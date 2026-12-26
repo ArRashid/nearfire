@@ -1,0 +1,5 @@
+* A call, another app or a gap in the Wi-Fi no longer throws anybody out: 60 seconds to come back, and you get everything you missed
+* Phones stay on the Wi-Fi, even when it has no internet
+* A swipe from the edge of the screen no longer opens the menu in a fight
+* Safer updates: the file stays until it is installed, and the browser is a second way
+* Everybody in a match needs this version

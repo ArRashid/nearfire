@@ -130,7 +130,12 @@ func test_solo_match_with_bots() -> void:
 	check(me.position.length() < mine.length(), "forward leads to the middle of the map")
 	for i: int in bots.size():
 		check(walked[i] > 1.0, "bot %d walks: %.1f m" % [i, walked[i]])
-	arena._hud._toggle_pause()
+	arena._hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	arena._hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST) # Android 16 says it twice.
+	check(not arena._hud._pause.visible, "one swipe from the edge is an accident")
+	await tree.create_timer(0.3).timeout
+	arena._hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(arena._hud._pause.visible, "two open the menu")
 	var frozen: Vector3 = bots[0].position
 	await tree.create_timer(0.3).timeout
 	equal(bots[0].position, frozen, "solo pause stops bots")

@@ -6,6 +6,7 @@ var _status: Label
 var _notes: Label
 var _bar: ProgressBar = ProgressBar.new()
 var _main: Button
+var _browser: Button
 
 
 func _ready() -> void:
@@ -19,6 +20,8 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("background", UiTheme.box(UiTheme.HUD_LINE, 4, 0.0))
 	_bar.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.ACCENT, 4, 0.0))
 	add_child(_bar)
+	# Some phones refuse a file that comes from a game, but take the same one from the browser.
+	_browser = add_button("Phone says invalid? Use the browser", func() -> void: OS.shell_open(Flow.updater.release.url))
 	var row: HBoxContainer = add_row()
 	add_button("Back", back, false, row, &"back").size_flags_stretch_ratio = 0.6
 	_main = add_button("", _on_main_pressed, true, row, &"confirm")
@@ -71,6 +74,7 @@ func _refresh() -> void:
 	elif updater.state == Updater.State.READY and updater.problem:
 		_status.text = updater.problem
 	_main.disabled = updater.state in [Updater.State.CHECKING, Updater.State.TESTING]
+	_browser.visible = release != null and updater.state in [Updater.State.READY, Updater.State.FAILED]
 	_bar.visible = updater.state in [Updater.State.DOWNLOADING, Updater.State.TESTING]
 	_notes.text = release.notes if release and updater.state != Updater.State.CURRENT else ""
 

@@ -85,6 +85,7 @@ gh release create v<version> build/Nearfire-<version>.apk --notes-file fastlane/
 | Problem | Reason and fix |
 |---|---|
 | Android: "App not installed" | Signed with another key, or a debug build is installed: remove it first |
+| "Invalid package" on ColorOS after an update inside the game | Seen with 0.12.0 on ColorOS 16, cause not proven; the same file installs on plain Android 16. Install it with the browser from the release page |
 | The game finds no update | The tag must be `v1.2.3`, the file `Nearfire-1.2.3.apk`, and the release no draft or pre-release |
 | Workflow: key or password missing | The two secrets are not set |
 

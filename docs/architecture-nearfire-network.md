@@ -38,6 +38,7 @@ flowchart LR
 |---|---|
 | `network/net.gd` | Session, roster, match start, snapshots. Knows no scenes |
 | `network/lan_scanner.gd` | Finds hosts |
+| `network/wifi_link.gd` | Android: ties the session to the Wi-Fi and keeps it awake |
 | `network/lan_responder.gd` | Answers scanners while hosting |
 | `network/join_link.gd` | Text inside the QR code; strict parser |
 | `qr/qr_encoder.gd`, `qr_decoder.gd`, `qr_layout.gd` | QR codes in plain GDScript, versions 1 to 6, level M |
@@ -99,7 +100,7 @@ sequenceDiagram
     C->>H: ready
     H->>C: load match
     C->>H: loaded
-    H->>C: begin (when everyone loaded; 20 s limit)
+    H->>C: begin (when everyone loaded; 60 s limit)
     loop 30 times a second
         H->>C: snapshot of all fighters
     end
@@ -211,7 +212,7 @@ Parts of a building set are named `file#Part`, for example `fort#Gate`; `@` behi
 | State layout | `x, y, z, yaw, pitch, grounded, posture` (7 floats); posture is the stance, +4 aiming, +8 driving |
 | Player row | `id, name, slot, ready, look`; look is `soldier, uniform, weapon paint, colour` |
 | Player ids | Host 1, clients above 1, bots below 0 |
-| Android permissions | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CAMERA` (asked on first scan), `VIBRATE`; only the GitHub version also has `REQUEST_INSTALL_PACKAGES` |
+| Android permissions | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CAMERA` (asked on first scan), `VIBRATE`, `WAKE_LOCK` (keeps the Wi-Fi awake); only the GitHub version also has `REQUEST_INSTALL_PACKAGES` |
 | Updates | `https://api.github.com/repos/<ReleaseInfo.REPOSITORY>/releases/latest`, at most once a day, file `Nearfire-<version>.apk` with its SHA-256 |
 
 ### Loading a match
@@ -243,12 +244,26 @@ stateDiagram-v2
     READY --> [*]: Android asks and installs
 ```
 
+A downloaded file stays in `user://update` until its version is installed: Android reads it late, and may restart the game before that.
+
+### A device goes silent
+
+A call, another app or a gap in the Wi-Fi stops one device for a while.
+
+| Silent for | What happens |
+|---|---|
+| 1 s | "Weak connection..." |
+| 3 s (`Arena.SILENCE`) | "Waiting for the host...", own player stands still |
+| It comes back | Positions at once; the snapshot tells the number of the newest event, and the client asks for what it missed (`_confirm_events`), sent on the other lane because ENet repeats old messages too rarely; `CLOCK` sets the match time |
+| 60 s (`NetConfig.PATIENCE`) | Out of the match. Both sides count for themselves |
+
 ## ⚖️ Trade-offs & constraints
 
 | Limit | Effect |
 |---|---|
 | Own device picks the spot when leaving a jeep | The host checks only the distance |
 | Control layout format 2 | Older games refuse layouts exported from this one |
+| App of a player is killed | Their soldier stands still for 60 s before it goes |
 | Host leaves | Match ends for everyone; no host migration |
 | Guest Wi-Fi with client isolation | Devices cannot connect; use a phone hotspot |
 | Networks larger than /24 | Search may miss the host; join by IP |
@@ -267,6 +282,7 @@ stateDiagram-v2
 | Bump `PROTOCOL` when an RPC or the state layout changes | Old versions get a clear message instead of errors |
 | Host takes the player id from the sender, never from the packet | Nobody can control another player |
 | A finger keeps what it first touched until it is lifted | Moving, turning and shooting never disturb each other |
+| Events are numbered; the client takes only the next one | A repeat never counts twice |
 | Keep RPCs in `net.gd` | It exists on all devices at all times; scene nodes do not |
 | Only `Referee` changes health, items, ammo that counts, or score | All devices show the same match |
 | A scanned code may only lead to a private address | A stranger's code cannot connect players to the internet |

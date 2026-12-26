@@ -61,10 +61,34 @@ func test_notices_a_damaged_file() -> void:
 	updater.take_answer(200, _answer())
 	DirAccess.make_dir_recursive_absolute(Updater.FOLDER)
 	for text: String in ["abc", "abd", "abcd"]:
-		FileAccess.open(Updater.FILE, FileAccess.WRITE).store_string(text)
+		FileAccess.open(updater.file_path(), FileAccess.WRITE).store_string(text)
 		await updater.test_file()
 		equal(updater.state, Updater.State.READY if text == "abc" else Updater.State.FAILED, text)
-		equal(FileAccess.file_exists(Updater.FILE), text == "abc", "keeps only a good file")
+		equal(FileAccess.file_exists(updater.file_path()), text == "abc", "keeps only a good file")
+
+
+## Android may close the game while it installs, and the game may start again before that is done.
+func test_a_restart_keeps_the_downloaded_update() -> void:
+	DirAccess.make_dir_recursive_absolute(Updater.FOLDER)
+	for file: String in ["Nearfire-9.1.0.apk", "Nearfire-0.1.0.apk", "Nearfire-%s.apk" % Updater.own_version(), "nearfire.apk"]:
+		FileAccess.open(Updater.FOLDER + "/" + file, FileAccess.WRITE).store_string("abc")
+	var restarted: Updater = Updater.new()
+	tree.root.add_child(restarted)
+	equal(DirAccess.get_files_at(Updater.FOLDER), PackedStringArray(["Nearfire-9.1.0.apk"]), "only the newer one stays")
+	restarted.take_answer(200, _answer())
+	Flow.updater.take_answer(200, _answer())
+	tree.change_scene_to_file(Flow.MENU)
+	await until(func() -> bool: return tree.current_scene is Menu, "menu opens")
+	await until(func() -> bool: return Flow.updater.state == Updater.State.READY, "the game itself too")
+	var screen: ScreenUpdate = (tree.current_scene as Menu).screens[&"update"]
+	screen._refresh()
+	check(screen._browser.visible and not screen._main.disabled, "both ways are offered")
+	await until(func() -> bool: return restarted.state == Updater.State.READY, "ready without another download")
+	FileAccess.open(restarted.file_path(), FileAccess.WRITE).store_string("a")
+	restarted.take_answer(200, _answer())
+	equal(restarted.state, Updater.State.AVAILABLE, "half a download is offered again")
+	DirAccess.remove_absolute(restarted.file_path())
+	restarted.queue_free()
 
 
 ## F-Droid demands a version without its own updates, and finds new versions in the presets.
@@ -77,6 +101,7 @@ func test_export_presets_fit_their_stores() -> void:
 		var options: String = row[0] + ".options"
 		equal(str(presets.get_value(options, "permissions/custom_permissions", "")).contains("REQUEST_INSTALL_PACKAGES"),
 				row[2], row[1] + " permission")
+		equal(presets.get_value(options, "permissions/wake_lock"), true, row[1] + " may keep the Wi-Fi awake")
 		equal(presets.get_value(options, "version/name"), Updater.own_version(), row[1] + " version")
 		equal(presets.get_value(options, "version/code"), presets.get_value("preset.0.options", "version/code"), "same code")
 	check(not Updater.is_offered(), "off without the feature")

@@ -169,7 +169,7 @@ func test_host_closing_and_no_host() -> void:
 	ann.session_ended.connect(func(reason: String) -> void: reasons.append(reason))
 	host.leave()
 	await until(func() -> bool: return reasons.size() == 1, "client hears the host leave")
-	equal(reasons, ["The host closed the game."], "reason")
+	equal(reasons, ["The host left, or the connection was lost."], "reason")
 	ann.join_game("127.0.0.1", "Ann", PORT)
 	await until(func() -> bool: return reasons.size() == 2, "missing host is reported",
 			NetConfig.JOIN_TIMEOUT + 2.0)
@@ -196,3 +196,50 @@ func test_mode_reaches_clients() -> void:
 	ann._receive_roster([], &"from_the_future", GameMaps.DEFAULT)
 	await until(func() -> bool: return reasons.size() == 1, "a mode this version lacks is explained")
 	GameModes._modes.erase(OTHER)
+
+
+## A phone that shows a call, or Wi-Fi with a gap, is silent for a while. Nobody may lose their match.
+func test_a_long_gap_does_not_end_the_match() -> void:
+	const GAP: float = 9.0
+	var host: Node = _make_net()
+	host.host_game("Host", PORT)
+	var wifi: BadWifi = BadWifi.new()
+	tree.root.add_child(wifi)
+	wifi.open(PORT + 1, PORT)
+	var ann: Node = _make_net()
+	ann.join_game("127.0.0.1", "Ann", PORT + 1)
+	await until(func() -> bool: return ann.state == ann.State.LOBBY, "ann joins")
+	ann.set_ready(true)
+	await until(func() -> bool: return host.can_start(), "ready")
+	host.start_match()
+	await until(func() -> bool: return ann.state == ann.State.LOADING, "loading")
+	host.notify_loaded()
+	ann.notify_loaded()
+	await until(func() -> bool: return ann.state == ann.State.PLAYING, "playing")
+	host.publish_state(1, PackedFloat32Array([1, 0, 0, 0, 0, 1, 0]))
+	var reasons: Array[String] = []
+	ann.session_ended.connect(func(reason: String) -> void: reasons.append(reason))
+	var told: Array = []
+	ann.event_received.connect(func(event: Array) -> void: told.append(event))
+	wifi.broken = true
+	host.send_event([1])
+	host.send_event([2])
+	await tree.create_timer(GAP).timeout
+	equal(reasons, [], "ann stays")
+	equal(host.roster.size(), 2, "the host keeps ann")
+	wifi.broken = false
+	var start: int = Time.get_ticks_msec()
+	var news: Array[int] = [0]
+	ann.snapshot_received.connect(func(_tick: int, _ids: PackedInt32Array, _values: PackedFloat32Array) -> void:
+		news[0] += 1)
+	await until(func() -> bool: return news[0] > 0, "positions come back")
+	await until(func() -> bool: return told.size() == 2, "news from the gap arrive")
+	check(Time.get_ticks_msec() - start < 2500, "soon: %d ms" % (Time.get_ticks_msec() - start))
+	var asked: Array = []
+	host.action_requested.connect(func(_id: int, action: Array) -> void: asked.append(action))
+	ann.send_action([5])
+	await until(func() -> bool: return asked == [[5]], "ann can act again", 1.0)
+	host.send_event([3])
+	await tree.create_timer(GAP).timeout # The repeats of ENet arrive as well.
+	equal(told, [[1], [2], [3]], "everything once and in order")
+	wifi.queue_free()

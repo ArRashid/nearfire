@@ -9,7 +9,6 @@ signal changed
 enum State { IDLE, CHECKING, CURRENT, AVAILABLE, DOWNLOADING, TESTING, READY, FAILED }
 
 const FOLDER: String = "user://update"
-const FILE: String = FOLDER + "/nearfire.apk"
 const DAY: int = 24 * 60 * 60
 const CHUNK: int = 4 * 1024 * 1024
 const NAME: String = "User-Agent: Nearfire"
@@ -37,7 +36,7 @@ func _ready() -> void:
 	_question.body_size_limit = 1024 * 1024
 	_question.request_completed.connect(_on_answer)
 	add_child(_question)
-	_remove_file() # From an update that is installed by now.
+	remove_old_files()
 
 
 ## Once a day, if the player wants it.
@@ -75,7 +74,27 @@ func take_answer(code: int, text: String) -> void:
 	Settings.last_update_check = int(Time.get_unix_time_from_system())
 	Settings.save()
 	release = ReleaseInfo.parse(text) if code == 200 else null
-	_set_state(State.AVAILABLE if release and release.is_newer_than(own_version()) else State.CURRENT)
+	if release == null or not release.is_newer_than(own_version()):
+		_set_state(State.CURRENT)
+	elif FileAccess.file_exists(file_path()) and FileAccess.get_size(file_path()) == release.size:
+		test_file() # Downloaded before; perhaps Android closed the game during the installation.
+	else:
+		_set_state(State.AVAILABLE)
+
+
+## Only for a release that was accepted: its version holds nothing but numbers and dots.
+func file_path() -> String:
+	return "%s/Nearfire-%s.apk" % [FOLDER, release.version]
+
+
+## Android reads the file after the player said yes, and may close this game before that. So a
+## start of the game must never delete an update that is not installed yet.
+static func remove_old_files() -> void:
+	for file: String in DirAccess.get_files_at(FOLDER) if DirAccess.dir_exists_absolute(FOLDER) else PackedStringArray():
+		var found: ReleaseInfo = ReleaseInfo.new()
+		found.version = file.trim_prefix("Nearfire-").trim_suffix(".apk")
+		if not found.is_newer_than(own_version()):
+			DirAccess.remove_absolute(FOLDER + "/" + file)
 
 
 func download() -> void:
@@ -85,7 +104,7 @@ func download() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	_download = HTTPRequest.new()
 	_download.use_threads = true
-	_download.download_file = FILE
+	_download.download_file = file_path()
 	_download.body_size_limit = release.size
 	_download.request_completed.connect(_on_downloaded)
 	add_child(_download)
@@ -121,7 +140,7 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 ## Compares the file with the fingerprint on GitHub, a piece per frame so the menu keeps moving.
 func test_file() -> void:
 	_set_state(State.TESTING)
-	var file: FileAccess = FileAccess.open(FILE, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(file_path(), FileAccess.READ)
 	var hashing: HashingContext = HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
 	while file and file.get_position() < file.get_length():
@@ -140,7 +159,10 @@ func test_file() -> void:
 func install() -> void:
 	if state != State.READY:
 		return
-	problem = QrDevice.open_file(FILE, "application/vnd.android.package-archive")
+	if not FileAccess.file_exists(file_path()):
+		_fail("The file is gone. Download it again.")
+		return
+	problem = QrDevice.open_file(file_path(), "application/vnd.android.package-archive")
 	changed.emit()
 
 
@@ -163,5 +185,5 @@ func _end_download() -> void:
 
 
 func _remove_file() -> void:
-	if FileAccess.file_exists(FILE):
-		DirAccess.remove_absolute(FILE)
+	if FileAccess.file_exists(file_path()):
+		DirAccess.remove_absolute(file_path())

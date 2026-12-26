@@ -52,6 +52,7 @@ func _on_visibility_changed() -> void:
 
 func _stop_scan() -> void:
 	if _scanner:
+		_scanner.hosts_changed.disconnect(_refresh) # It still reads answers in this frame.
 		_scanner.queue_free()
 		_scanner = null
 

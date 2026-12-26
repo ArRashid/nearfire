@@ -5,6 +5,12 @@ extends Node3D
 const LOBBY_DELAY: float = 8.0
 ## Seconds before the end at which everybody is told.
 const LAST_CALL: float = 60.0
+## Seconds without news from the host until this player stands still. The host would refuse
+## the steps anyway.
+const SILENCE: float = 3.0
+## Difference to the clock of the host that is corrected, and how old its news may be, in ticks.
+const CLOCK_ERROR: float = 0.4
+const CLOCK_AGE: int = 15
 
 var fighters: Dictionary[int, Fighter] = {}
 var mode: GameMode = GameModes.create(Net.mode_id)
@@ -26,6 +32,8 @@ const MOURNING: float = 2.5
 var _pads: Array[PickupPad] = []
 var _brains: Dictionary[int, BotBrain] = {}
 var _paused: bool = false
+## Seconds since the last news from the host.
+var silent_for: float = 0.0
 ## Where each fighter was hit last.
 var _last_zone: Dictionary[int, int] = {}
 ## The same as a place on the body, from a shot until the news about their health.
@@ -66,6 +74,9 @@ func _process(delta: float) -> void:
 		time_left = maxf(time_left - delta, 0.0)
 		if before > LAST_CALL and time_left <= LAST_CALL and controller:
 			announce("One minute left")
+	if not Net.is_host() and controller:
+		silent_for += delta
+		controller.enabled = not _paused and not finished and silent_for < SILENCE
 
 
 func _on_match_started(order: PackedInt32Array) -> void:
@@ -179,10 +190,17 @@ func _on_player_left(id: int) -> void:
 
 func _on_snapshot(tick: int, ids: PackedInt32Array, states: PackedFloat32Array) -> void:
 	last_tick = tick
+	silent_for = 0.0
 	for i: int in ids.size():
 		var fighter: Fighter = fighters.get(ids[i])
 		if fighter and fighter.role == Fighter.Role.REMOTE:
 			fighter.apply_snapshot(states.slice(i * NetConfig.STATE_SIZE, (i + 1) * NetConfig.STATE_SIZE))
+
+
+## This device stood still while the app was in the background; the storm did not.
+func _set_clock(seconds: float, tick: int) -> void:
+	if not Net.is_host() and last_tick - tick < CLOCK_AGE and absf(time_left - seconds) > CLOCK_ERROR:
+		time_left = seconds
 
 
 ## Items on the ground within reach: [id, item, distance].
@@ -202,6 +220,9 @@ func things_near(at: Vector3, reach: float) -> Array[Array]:
 func _on_event(event: Array) -> void:
 	if event[0] == Messages.Event.END:
 		_finish()
+		return
+	if event[0] == Messages.Event.CLOCK:
+		_set_clock(event[1], event[2])
 		return
 	if event[0] == Messages.Event.MODE:
 		mode.on_told(self, event[1])

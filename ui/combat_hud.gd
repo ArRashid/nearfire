@@ -8,7 +8,7 @@ const SHOT_MARK_TIME: float = 1.6
 ## Eliminations this soon after each other are counted together.
 const STREAK_TIME: float = 6.0
 ## No news from the host for this long means bad Wi-Fi.
-const SILENCE: float = 1.0
+const WEAK: float = 1.0
 ## Red at the edges of the view, clear in the middle.
 const PAIN_SHADER: String = """
 shader_type canvas_item;
@@ -43,7 +43,6 @@ var _progress_tween: Tween
 var _scope: ScopeView = ScopeView.new()
 var _aim: Control = Control.new()
 var _spread: float = 1.0
-var _silent_for: float = 0.0
 
 
 func _ready() -> void:
@@ -90,8 +89,6 @@ func start(arena: Arena) -> void:
 	small_map.covers = arena.map.covers
 	small_map.picture = arena.map.picture
 	small_map.places = arena.map.places
-	Net.snapshot_received.connect(func(_tick: int, _ids: PackedInt32Array,
-			_states: PackedFloat32Array) -> void: _silent_for = 0.0)
 	arena.controller.reload_started.connect(func() -> void:
 		_run_progress(Weapon.of(arena.controller.weapons.current()).reload, UiTheme.ACCENT))
 	arena.controller.swapped.connect(_stop_progress)
@@ -193,8 +190,9 @@ func _process(delta: float) -> void:
 	_prompt.text = controller.prompt + ("  [E]" if controller.prompt and me.alive \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "")
 	_status.show_status(_arena.mode.status(_arena.score, me.id), _arena.time_left, _arena.mode.news_line())
-	_silent_for += delta
-	if _silent_for > SILENCE and not Net.is_host():
+	if _arena.silent_for > Arena.SILENCE:
+		say("Waiting for the host... %d s" % ceili(maxf(NetConfig.PATIENCE - _arena.silent_for, 0.0)))
+	elif _arena.silent_for > WEAK:
 		say("Weak connection...")
 	_scope.show_view(controller)
 	# The gap of the crosshair is the real spread, in pixels.

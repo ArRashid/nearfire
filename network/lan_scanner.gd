@@ -26,6 +26,7 @@ var _queries: int = 0
 
 func open(port: int = NetConfig.DISCOVERY_PORT) -> Error:
 	_port = port
+	WifiLink.hold()
 	_socket.set_broadcast_enabled(true)
 	return _socket.bind(0, "0.0.0.0")
 
@@ -44,6 +45,8 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_socket.close()
+	if Net.state == Net.State.OFFLINE:
+		WifiLink.release()
 
 
 ## IPv4 addresses that belong to a home network, so other devices can use them.

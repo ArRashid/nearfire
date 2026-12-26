@@ -35,4 +35,5 @@ enum Event {
 	VEHICLE, ## vehicle index, driver id or 0, position, yaw
 	PLACE, ## id, position; the host refused an impossible move
 	MODE, ## Array from Referee.tell(), for GameMode.on_told()
+	CLOCK, ## seconds left in the match, tick when that was
 }
