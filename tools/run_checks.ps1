@@ -3,6 +3,7 @@
     Imports the project and runs every test file, in parallel.
 .DESCRIPTION
     Each tests/test_*.gd runs in its own headless Godot process on its own ports.
+    Without -Only it also tries the checks of the release build.
 .PARAMETER Only
     Run one test file, for example test_net.
 .EXAMPLE
@@ -38,4 +39,6 @@ $results = $files | ForEach-Object -ThrottleLimit 6 -Parallel {
     [pscustomobject]@{ Name = $_; Ok = $LASTEXITCODE -eq 0; Text = $text }
 }
 $results | ForEach-Object { $_.Text }
-exit (($results | Where-Object { -not $_.Ok }) ? 3 : 0)
+$releaseOk = $true
+if (-not $Only) { pwsh -NoProfile -File "$project/tests/test_release_checks.ps1"; $releaseOk = $LASTEXITCODE -eq 0 }
+exit (($results | Where-Object { -not $_.Ok }) -or -not $releaseOk ? 3 : 0)
