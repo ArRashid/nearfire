@@ -1,7 +1,7 @@
 class_name NetConfig
 ## Shared network constants. Bump PROTOCOL whenever an RPC or packet layout changes.
 
-const PROTOCOL: int = 11
+const PROTOCOL: int = 13
 const GAME_PORT: int = 24570
 const DISCOVERY_PORT: int = 24571
 const DISCOVERY_MAGIC: String = "nearfire"

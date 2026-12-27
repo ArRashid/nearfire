@@ -9,6 +9,11 @@ var _controller: LocalController
 var _referee: Referee
 
 
+## Tests stand on the ground at once; test_landing.gd is about the way down.
+func _init() -> void:
+	BattleRoyale.skip_drop = true
+
+
 func _start() -> void:
 	Net.start_solo("Me", 1)
 	await until(func() -> bool: return tree.current_scene is Arena \

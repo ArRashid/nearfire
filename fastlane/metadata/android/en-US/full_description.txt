@@ -2,8 +2,8 @@ Nearfire is a realistic shooter for friends in the same room. One phone hosts, t
 
 <b>Play</b>
 * Up to 8 players and bots, on the same Wi-Fi or on a phone's hotspot
-* Alone against bots with three levels
-* Free for All and Battle Royale with a closing storm
+* Alone against bots with five levels
+* Free for All, Battle Royale, Team Deathmatch, Domination, Arms Race and Bomb
 * Five maps, from a container yard to a valley with a freight train
 * First and third person, scopes, grenades, jeeps, doors, crouching and crawling
 * Damage depends on the weapon, the distance and where you hit

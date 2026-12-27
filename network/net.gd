@@ -42,6 +42,8 @@ var roster: Dictionary[int, PlayerInfo] = {}
 ## The host chooses; clients learn it together with the roster.
 var mode_id: StringName = GameModes.DEFAULT
 var map_id: StringName = GameMaps.DEFAULT
+## Length of the match, 0 for the usual one of the mode.
+var minutes: int = 0
 ## Host-unique token. Discovery uses it to merge replies from several interfaces.
 var session_token: int = 0
 
@@ -120,12 +122,13 @@ func host_game(player_name: String, port: int = NetConfig.GAME_PORT) -> Error:
 
 
 func start_solo(player_name: String, bots: int, mode: StringName = GameModes.DEFAULT,
-		map: StringName = GameMaps.DEFAULT) -> void:
+		map: StringName = GameMaps.DEFAULT, length: int = 0) -> void:
 	leave()
 	solo = true
 	_open_lobby(player_name)
 	set_mode(mode)
 	set_map(map)
+	set_minutes(length)
 	set_bot_count(bots)
 	start_match()
 
@@ -169,6 +172,7 @@ func leave() -> void:
 	solo = false
 	mode_id = GameModes.DEFAULT
 	map_id = GameMaps.DEFAULT
+	minutes = 0
 	roster.clear()
 	_loaded.clear()
 	_states.clear()
@@ -237,6 +241,12 @@ func set_map(id: StringName) -> void:
 		_share_roster()
 
 
+func set_minutes(length: int) -> void:
+	if is_host() and state == State.LOBBY and GameModes.is_length(length):
+		minutes = length
+		_share_roster()
+
+
 func set_bot_count(count: int) -> void:
 	if not is_host() or state != State.LOBBY:
 		return
@@ -277,7 +287,7 @@ func _share_roster() -> void:
 	_settle_colors()
 	var rows: Array = roster.values().map(func(p: PlayerInfo) -> Array: return p.to_row())
 	for id: int in _client_ids():
-		_receive_roster.rpc_id(id, rows, mode_id, map_id)
+		_receive_roster.rpc_id(id, rows, mode_id, map_id, minutes)
 	roster_changed.emit()
 
 
@@ -366,12 +376,13 @@ func _receive_rejection(reason: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_roster(rows: Array, mode: StringName, map: StringName) -> void:
-	if not GameModes.has(mode) or not GameMaps.fits(map, mode):
+func _receive_roster(rows: Array, mode: StringName, map: StringName, length: int) -> void:
+	if not GameModes.has(mode) or not GameModes.is_length(length) or not GameMaps.fits(map, mode):
 		_end_session("This match needs a newer version of the game.")
 		return
 	mode_id = mode
 	map_id = map
+	minutes = length
 	roster.clear()
 	for row: Variant in rows:
 		var info: PlayerInfo = PlayerInfo.from_row(row) if row is Array else null

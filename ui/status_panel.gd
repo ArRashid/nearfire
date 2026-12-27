@@ -11,6 +11,15 @@ var _values: Array[String] = ["", "", "", ""]
 var _clock: String = ""
 var _hurry: bool = false
 var _news: String = ""
+## See GameMode.status_bars; empty when everybody is alone.
+var _bars: Array[Array] = []
+
+
+## Call it before show_status.
+func show_bars(bars: Array[Array]) -> void:
+	if bars != _bars:
+		_bars = bars
+		queue_redraw()
 
 
 func show_status(values: Array[String], seconds: float, news: String) -> void:
@@ -31,8 +40,14 @@ func _draw() -> void:
 	draw_rect(Rect2(200.0, 8.0, 1.5, 34.0), UiTheme.HUD_LINE)
 	_write(_clock, 100.0, 34.0, 26, UiTheme.DANGER if _hurry else UiTheme.TEXT)
 	for side: int in 2:
-		_write(_values[side * 2], side * 200.0, 26.0, 24, UiTheme.TEXT)
-		_write(_values[side * 2 + 1], side * 200.0, 43.0, 13, UiTheme.MUTED)
+		var in_team: bool = side < _bars.size()
+		_write(_values[side * 2], side * 200.0, 24.0 if in_team else 26.0, 24, _bars[side][0] if in_team else UiTheme.TEXT)
+		_write(_values[side * 2 + 1], side * 200.0, 39.0 if in_team else 43.0, 13, UiTheme.MUTED)
+		if in_team:
+			var bar: Rect2 = Rect2(side * 200.0 + 10.0, 43.0, 80.0, 3.0)
+			draw_rect(bar, UiTheme.HUD_LINE)
+			bar.size.x *= clampf(_bars[side][1], 0.0, 1.0)
+			draw_rect(bar, _bars[side][0])
 	if _news:
 		var wide: float = ThemeDB.fallback_font.get_string_size(_news, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x
 		draw_style_box(UiTheme.box(UiTheme.HUD_BACK, 6), Rect2(SIZE.x / 2.0 - wide / 2.0 - 12.0, 55.0, wide + 24.0, 25.0))

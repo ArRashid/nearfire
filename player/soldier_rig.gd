@@ -26,6 +26,8 @@ var place_weapon: Callable
 var right_elbow: Vector3 = Vector3(0.75, -1.0, 0.3)
 ## Places for the left and the right hand, such as a steering wheel, instead of the weapon.
 var grips: Array[Vector3] = []
+## Not at a wheel but in the air: hands up, no pedals.
+var hanging: bool = false
 ## 0 leaves the arms to the animation.
 var strength: float = 1.0
 var weapon: Weapon
@@ -93,9 +95,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	if not grips.is_empty():
 		for side: int in 2: # Thumbs up around the rim, the skeleton looks along +z.
 			var inward: float = -1.0 if side == 0 else 1.0
+			if hanging:
+				_solve(skeleton, "LR"[side], _hand(grips[side], Vector3(inward * -0.15, 1.0, 0.1).normalized(),
+						Vector3(inward * 0.4, 0.0, 0.9).normalized()), Vector3(-inward, -0.7, -0.3))
+				continue
 			_solve(skeleton, "LR"[side], _hand(grips[side], Vector3(inward * 0.35, 0.55, 0.75).normalized(),
 					Vector3(inward * 0.6, -0.5, 0.6)), Vector3(-inward, -1.0, -0.2))
-		_sit(skeleton)
+		if not hanging:
+			_sit(skeleton)
 		return
 	_right_hand(skeleton, held)
 	_left_hand(skeleton, held)

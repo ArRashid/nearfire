@@ -2,7 +2,6 @@ class_name Menu
 extends Node3D
 ## Main menu: one panel of screens over a live 3D view of the game's own art.
 
-const PANEL_WIDTH: float = 560.0
 ## Radians the soldier turns per pixel.
 const TURN: float = 0.012
 
@@ -12,6 +11,7 @@ var screens: Dictionary[StringName, MenuScreen] = {}
 var _backdrop: MenuBackdrop = MenuBackdrop.new()
 var _notice: Label
 var _invite: InviteCard
+var _side: MarginContainer = MarginContainer.new()
 var _panel: PanelContainer = PanelContainer.new()
 var _body: BoxContainer = BoxContainer.new()
 
@@ -42,6 +42,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_screen(screen: StringName) -> void:
 	show_notice("")
+	if screens[screen] is ScreenPick and current in screens and not screens[current] is ScreenPick:
+		(screens[screen] as ScreenPick).from = current
 	current = screen
 	for key: StringName in screens:
 		screens[key].visible = key == screen
@@ -71,7 +73,6 @@ func _build_ui() -> void:
 	layer.add_child(safe)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	safe.add_child(_body)
-	_panel.custom_minimum_size.x = PANEL_WIDTH
 	_body.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	_panel.add_child(column)
@@ -82,7 +83,7 @@ func _build_ui() -> void:
 		&"home": ScreenHome.new(), &"solo": ScreenSolo.new(), &"join": ScreenJoin.new(),
 		&"lobby": ScreenLobby.new(), &"settings": ScreenSettings.new(),
 		&"scan": ScreenScan.new(), &"player": ScreenPlayer.new(),
-		&"update": ScreenUpdate.new(),
+		&"update": ScreenUpdate.new(), &"map": ScreenMap.new(), &"mode": ScreenMode.new(),
 	}
 	(screens[&"player"] as ScreenPlayer).look_changed.connect(_backdrop.show_look)
 	for screen: MenuScreen in screens.values():
@@ -94,7 +95,9 @@ func _build_ui() -> void:
 	column.add_child(_notice)
 	_invite = InviteCard.new()
 	_invite.message.connect(show_notice)
-	_body.add_child(_invite)
+	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_side.add_child(_invite)
+	_body.add_child(_side)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
@@ -104,12 +107,18 @@ func _fit() -> void:
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var portrait: bool = view.y > view.x
 	_body.vertical = portrait
+	var edges: Vector4 = SafeArea.insets_of(get_viewport())
+	var room: float = view.x - SafeArea.EDGE * 2.0 - edges.x - edges.z
+	var width: float = screens[current].fit(room, portrait) if current in screens else 0.0
+	_panel.custom_minimum_size.x = 0.0 if portrait else width
 	_panel.size_flags_horizontal = Control.SIZE_FILL if portrait else Control.SIZE_SHRINK_BEGIN
 	var dressing: bool = current == &"player"
 	# Upright, the soldier needs the upper half of the screen.
 	_panel.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END if dressing and portrait \
 			else Control.SIZE_EXPAND_FILL
 	_backdrop.focus(dressing, portrait)
-	_invite.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if portrait \
+	_side.visible = current == &"lobby"
+	_invite.lie_down(portrait)
+	_side.size_flags_horizontal = Control.SIZE_FILL if portrait \
 			else Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	_invite.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_side.size_flags_vertical = Control.SIZE_SHRINK_CENTER

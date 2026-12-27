@@ -85,7 +85,9 @@ func _init() -> void:
 	for entry: Array in twice:
 		pads.append(entry)
 		pads.append([entry[0], -(entry[1] as Vector3)])
+	bomb_sites = [Vector3(-3.5, 0.0, -17.2), Vector3(12.5, 0.0, -4.5)]
 	bot_pads = 11
+	points = [Vector3(13.0, 0.0, -3.5), Vector3(-5.0, 0.0, 9.5), Vector3(-13.0, 0.0, 3.5)]
 
 
 func _build() -> void:

@@ -127,6 +127,7 @@ func _add_reply(text: String, address: String) -> void:
 		"open": data.get("open") == true,
 		"protocol": int(data["protocol"]),
 		"mode": StringName(str(data.get("mode", ""))),
+		"minutes": int(data.get("minutes", 0)),
 	}
 	var before: Dictionary = known.duplicate()
 	before.erase("seen")

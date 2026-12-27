@@ -31,6 +31,10 @@ const BOLT_AWAY: Vector2 = Vector2(35.0, 80.0)
 const BOLT_TIME: float = 0.7
 const THUNDERS: int = 2
 const ROOF_HEIGHT: float = 12.0
+## Metres above the ground from which the air gets clearer, up to thrice at the second one: from
+## a plane one wants to see the land.
+const CLEAR_FROM: Vector2 = Vector2(18.0, 70.0)
+const ABOVE_IT: float = 60.0
 const WIND: Vector3 = Vector3(0.94, -0.05, 0.34)
 
 var mode: BattleRoyale
@@ -115,6 +119,8 @@ func _process(delta: float) -> void:
 	mode.show(delta)
 	var eye: Vector3 = get_viewport().get_camera_3d().global_position
 	var deep: float = mode.depth(eye)
+	if arena.controller.viewed.is_dropping(): # The plane comes from outside, above all weather.
+		deep = minf(deep, -ABOVE_IT)
 	_inside = lerpf(_inside, clampf(deep / EDGE + 0.5, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
 	_hurry = lerpf(_hurry, ROLL_MOVING if mode.is_closing() else ROLL_CALM, 1.0 - exp(-1.5 * delta))
 	_roll += delta * _hurry
@@ -233,14 +239,16 @@ func _show_weather() -> void:
 	world.fog_sky_affect = lerpf(CALM_SKY, 1.0, _inside)
 	world.fog_light_color = color
 	var clear: Vector3 = arena.map.far_haze
+	var eye: Vector3 = get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else Vector3.ZERO
+	var above: float = 1.0 + 2.0 * smoothstep(CLEAR_FROM.x, CLEAR_FROM.y, eye.y - arena.map.soil_at(eye.x, eye.z))
 	if clear.x > 0.0: # Clear air for long shots; the haze starts behind them.
 		world.fog_mode = Environment.FOG_MODE_DEPTH
 		world.fog_depth_curve = 1.0
-		world.fog_depth_begin = lerpf(clear.x, 0.0, _inside)
-		world.fog_depth_end = lerpf(clear.y, STORM_SIGHT, sqrt(_inside))
+		world.fog_depth_begin = lerpf(clear.x * above, 0.0, _inside)
+		world.fog_depth_end = lerpf(clear.y * above, STORM_SIGHT, sqrt(_inside))
 		world.fog_density = lerpf(clear.z, 1.0, _inside)
 	else:
-		world.fog_density = lerpf(arena.map.haze, STORM_DENSITY, _inside)
+		world.fog_density = lerpf(arena.map.haze / above, STORM_DENSITY, _inside)
 	world.ambient_light_energy = lerpf(look[5], STORM_LIGHT, _inside) + _flash * (0.1 + _inside * 0.9)
 	if _sun:
 		_sun.light_energy = _sunlight * lerpf(1.0, STORM_SUN, _inside)

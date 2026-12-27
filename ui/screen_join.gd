@@ -71,6 +71,8 @@ func _refresh() -> void:
 		var note: String = "%d/%d" % [host["players"], host["max"]]
 		if GameModes.has(host["mode"]):
 			note = "%s   %s" % [GameModes.create(host["mode"]).title, note]
+			if int(host.get("minutes", 0)) > 0:
+				note += ", %d min" % int(host["minutes"])
 		var usable: bool = true
 		if host["protocol"] != NetConfig.PROTOCOL:
 			note = "other version"

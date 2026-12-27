@@ -8,19 +8,30 @@ const PICTURE_SIZE: Vector2i = Vector2i(900, 1100)
 
 var _code: TextureRect = _make_code_view()
 var _share: Button
+var _box: BoxContainer = BoxContainer.new()
 var _addresses: PackedStringArray = []
 
 
 func _ready() -> void:
+	add_child(_box)
+	_box.add_theme_constant_override("separation", 14)
+	_box.add_child(_code)
 	var column: MenuScreen = MenuScreen.new()
-	add_child(column)
-	_code.custom_minimum_size = Vector2(340.0, 340.0)
-	column.add_child(_code)
+	column.size_flags_horizontal = SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	_box.add_child(column)
+	lie_down(false)
 	var hint: Label = column.add_label("Friends tap Join, then Scan QR.")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_share = column.add_button("Share QR", share, true)
 	Net.roster_changed.connect(refresh)
 	refresh()
+
+
+## With the button beside the code, to leave more height for the lobby on an upright screen.
+func lie_down(flat: bool) -> void:
+	_box.vertical = not flat
+	_code.custom_minimum_size = Vector2.ONE * (300.0 if flat else 340.0)
 
 
 func refresh() -> void:

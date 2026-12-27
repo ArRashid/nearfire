@@ -103,7 +103,8 @@ func start(arena: Arena) -> void:
 		records[id] = _new_record(id)
 		records[id].protected_until = mode.protection_time
 	_pad_ready_at.resize(arena.map.pads.size())
-	_pad_ready_at.fill(0.0)
+	for i: int in _pad_ready_at.size():
+		_pad_ready_at[i] = _first_pad_time(i)
 	_barrel_health.resize(arena.map.barrels.size())
 	_barrel_health.fill(BARREL_HEALTH)
 	_barrel_back_at.resize(arena.map.barrels.size())
@@ -136,8 +137,13 @@ func pad_available(index: int) -> bool:
 func _new_record(id: int) -> Record:
 	var record: Record = Record.new()
 	record.weapons.endless = id < 0
-	mode.equip(record.weapons)
+	mode.equip_player(id, record.weapons)
 	return record
+
+
+## INF for things that this mode does not have.
+func _first_pad_time(index: int) -> float:
+	return 0.0 if mode.has_pad(_arena.map.pads[index][0]) else INF
 
 
 func _physics_process(delta: float) -> void:
@@ -173,8 +179,8 @@ func _physics_process(delta: float) -> void:
 # --- Requests ----------------------------------------------------------------
 
 func _on_action(id: int, action: Array) -> void:
-	if not running or not is_alive(id) or not action[0] is int:
-		return
+	if not running or not is_alive(id) or not action[0] is int or _arena.fighters[id].is_dropping():
+		return # In the air there is nothing to do but to fall.
 	if not _can_afford(id):
 		if action[0] == Messages.Action.FIRE: # Counted, or the ammo would never agree again.
 			records[id].weapons.shots += 1
@@ -211,6 +217,9 @@ func _on_action(id: int, action: Array) -> void:
 		Messages.Action.VEHICLE:
 			if action.size() == 2 and whole:
 				use_vehicle(id, action[1])
+		Messages.Action.USE:
+			if action.size() == 1:
+				mode.on_use(self, id)
 
 
 func _can_afford(id: int) -> bool:
@@ -226,15 +235,20 @@ static func _is_direction(way: Vector3) -> bool:
 
 
 ## Called by Net for every position a client reports. Refuses impossible jumps, so a
-## player cannot appear somewhere else; allows for messages lost on bad Wi-Fi.
+## player cannot appear somewhere else; allows for messages lost on bad Wi-Fi. Falling and
+## gliding only count for those who are really on their way down; see AirDrop.accepts.
 func accepts_state(id: int, state: PackedFloat32Array) -> bool:
 	var at: Vector3 = Vector3(state[0], state[1], state[2])
+	var drop: Fighter.Drop = Fighter.drop_in(state[6])
 	if not records.has(id) or not records[id].alive:
-		return true
+		return drop == Fighter.Drop.NONE
 	if not _moves.has(id):
 		_moves[id] = [_arena.fighters[id].network_position(), _now, 0]
 	var last: Array = _moves[id]
-	if at.distance_to(last[0]) > MAX_SPEED * (_now - last[1]) + 1.5:
+	var fine: bool = drop == Fighter.Drop.NONE and at.distance_to(last[0]) <= MAX_SPEED * (_now - last[1]) + 1.5
+	if mode.airdrop and mode.airdrop.is_up(id):
+		fine = mode.airdrop.accepts(self, id, at, drop, last[0], _now - last[1])
+	if not fine:
 		last[2] += 1
 		if last[2] % 15 == 0:
 			Net.send_event([Messages.Event.PLACE, id, last[0]])
@@ -245,6 +259,12 @@ func accepts_state(id: int, state: PackedFloat32Array) -> bool:
 
 func _allow_jump(id: int, to: Vector3) -> void:
 	_moves[id] = [to, _now, 0]
+
+
+## For modes: puts somebody somewhere, even if their device does not answer.
+func place(id: int, at: Vector3, yaw: float) -> void:
+	_allow_jump(id, at)
+	Net.publish_state(id, PackedFloat32Array([at.x, at.y, at.z, yaw, 0.0, 1.0, 0.0]))
 
 
 func use_slot(id: int, index: int) -> void:
@@ -265,6 +285,8 @@ func _send_bag(id: int) -> void:
 
 
 func arrange(id: int, move: int, a: int, b: int) -> void:
+	if not mode.can_arrange:
+		return
 	var weapons: WeaponState = records[id].weapons
 	var before: Vector2i = Vector2i(weapons.current(), weapons.scope_item())
 	var dropped: Variant = weapons.arrange(move, a, b)
@@ -282,7 +304,8 @@ func arrange(id: int, move: int, a: int, b: int) -> void:
 func fire(id: int, weapon_id: int, origin: Vector3, direction: Vector3, tick: int = -1) -> bool:
 	var record: Record = records[id]
 	var fighter: Fighter = _arena.fighters[id]
-	if not running or not record.alive or fighter.driving or record.weapons.current() != weapon_id:
+	if not running or not record.alive or fighter.driving or fighter.is_dropping() or mode.is_busy(id) \
+			or record.weapons.current() != weapon_id:
 		return false
 	if not origin.is_finite() or not _is_direction(direction):
 		return false
@@ -393,21 +416,22 @@ func _spread(direction: Vector3, degrees: float) -> Vector3:
 func throw_grenade(id: int, direction: Vector3) -> bool:
 	var record: Record = records[id]
 	var fighter: Fighter = _arena.fighters[id]
-	if not running or not record.alive or fighter.driving or record.weapons.grenades <= 0 \
+	if not running or not record.alive or fighter.driving or fighter.is_dropping() or mode.is_busy(id) \
+			or record.weapons.grenades <= 0 \
 			or _now < record.next_throw or not _is_direction(direction):
 		return false
 	record.weapons.grenades -= 1
 	record.next_throw = _now + THROW_INTERVAL
 	record.protected_until = 0.0
 	_cancel_healing(id)
-	var path: PackedVector3Array = _flight(fighter.network_position() + fighter.eye(),
+	var path: PackedVector3Array = flight(fighter.network_position() + fighter.eye(),
 			direction.normalized())
 	_grenades.append([_now + FUSE, id, path[-1]])
 	Net.send_event([Messages.Event.THROWN, id, path])
 	return true
 
 
-func _flight(at: Vector3, direction: Vector3) -> PackedVector3Array:
+func flight(at: Vector3, direction: Vector3) -> PackedVector3Array:
 	const STEPS: int = 3
 	var step: float = FUSE / (PATH_POINTS * STEPS)
 	var velocity: Vector3 = direction * THROW_SPEED + Vector3.UP * 3.0
@@ -485,20 +509,21 @@ func hurt(victim: int, attacker: int, amount: int, weapon_id: int, zone: int = H
 	record.healed_at = 0.0
 	_leave_vehicle(victim)
 	Net.send_event([Messages.Event.DIED, victim, attacker, weapon_id])
-	_drop_belongings(victim)
+	if mode.drops_belongings:
+		_drop_belongings(victim)
 	_check_end()
 
 
 ## Own grenades always hurt.
 func can_harm(victim: int, attacker: int) -> bool:
-	return _now >= records[victim].protected_until \
+	return _now >= records[victim].protected_until and not _arena.fighters[victim].is_dropping() \
 			and (attacker == victim or attacker == 0 or mode.are_enemies(attacker, victim))
 
 
 func start_healing(id: int) -> void:
 	var record: Record = records[id]
 	if record.weapons.medkits > 0 and record.health < MAX_HEALTH and record.healed_at == 0.0 \
-			and not _arena.fighters[id].driving:
+			and not _arena.fighters[id].driving and not _arena.fighters[id].is_dropping() and not mode.is_busy(id):
 		record.healed_at = _now + HEAL_TIME
 		Net.send_event([Messages.Event.HEALING, id, true])
 	else:
@@ -526,8 +551,44 @@ func _heal(id: int) -> bool:
 	return true
 
 
-func _respawn(id: int) -> void:
-	var spawn: int = _safest_spawn(id)
+## For modes that change what somebody carries in the middle of a life.
+func rearm(id: int) -> void:
+	var weapons: WeaponState = records[id].weapons
+	var shots: int = weapons.shots # The device of the player counts on; see WeaponState.unpack.
+	weapons.reset()
+	mode.equip_player(id, weapons)
+	weapons.shots = shots
+	_cancel_healing(id)
+	_show_weapon(id)
+	_send_bag(id)
+
+
+## Everybody appears again, at the given index of map.spawns, and the map is as at the start.
+func new_round(places: Dictionary[int, int]) -> void:
+	Net.send_event([Messages.Event.ROUND])
+	_grenades.clear()
+	for loot_id: int in loot.keys():
+		_remove_loot(loot_id)
+	for i: int in _pad_ready_at.size():
+		if _pad_ready_at[i] > 0.0 and _first_pad_time(i) == 0.0:
+			_pad_ready_at[i] = 0.0
+			Net.send_event([Messages.Event.PAD, i, true])
+	for i: int in _arena.map.doors.size():
+		if _arena.map.doors[i].is_open:
+			Net.send_event([Messages.Event.DOOR, i, false])
+	for i: int in _barrel_health.size():
+		if _barrel_health[i] <= 0:
+			_barrel_back_at[i] = _now # Back as soon as nobody stands there.
+	for id: int in records.keys():
+		_leave_vehicle(id)
+		_cancel_healing(id)
+		_respawn(id, places.get(id, -1))
+
+
+## Spawn -1 takes the safest one.
+func _respawn(id: int, spawn: int = -1) -> void:
+	if spawn < 0:
+		spawn = _safest_spawn(id)
 	records[id] = _new_record(id)
 	records[id].protected_until = _now + mode.protection_time
 	_allow_jump(id, _arena.map.spawns[spawn].origin)
@@ -535,12 +596,19 @@ func _respawn(id: int) -> void:
 	_send_bag(id)
 
 
-## The spawn whose nearest living fighter is farthest away.
+## The spawn whose nearest living enemy is farthest away. None is right next to a friend.
 func _safest_spawn(id: int) -> int:
 	var best: int = 0
 	var best_distance: float = -1.0
-	for i: int in _arena.map.spawns.size():
-		var nearest: float = _nearest_distance(_arena.map.spawns[i].origin, id)
+	for i: int in mode.spawns_for(_arena.map, id):
+		var at: Vector3 = _arena.map.spawns[i].origin
+		var nearest: float = INF
+		for other: int in records:
+			if other != id and records[other].alive and mode.are_enemies(id, other):
+				nearest = minf(nearest, at.distance_to(_arena.fighters[other].position))
+		nearest = minf(nearest, 1000.0)
+		if _nearest_distance(at, id) < 1.2:
+			nearest *= 0.1
 		if nearest > best_distance:
 			best_distance = nearest
 			best = i
@@ -578,7 +646,8 @@ func pick(id: int, loot_id: int) -> bool:
 	var thing: Loot = loot.get(loot_id)
 	var item: int = _arena.map.pads[loot_id][0] if is_pad else thing.item
 	var at: Vector3 = _arena.map.pads[loot_id][1] if is_pad else thing.at
-	if _arena.fighters[id].network_position().distance_to(at) > REACH or _arena.fighters[id].driving:
+	if _arena.fighters[id].network_position().distance_to(at) > REACH or _arena.fighters[id].driving \
+			or _arena.fighters[id].is_dropping():
 		return false
 	var weapons: WeaponState = records[id].weapons
 	var scope: int = weapons.scope_item()
@@ -701,6 +770,11 @@ func _check_vehicles() -> void:
 					and _arena.fighters[id].position.distance_to(vehicle.position) < 1.7:
 				record.next_ram = _now + 1.0
 				hurt(id, vehicle.driver.id, RAM_DAMAGE, Weapon.Id.RAM)
+
+
+## Seconds since the match began, as used for everything here.
+func now() -> float:
+	return _now
 
 
 ## For modes: send something to every copy of the mode.

@@ -291,7 +291,7 @@ func test_grenades_stay_above_the_ground() -> void:
 	var deep: int = 0
 	for i: int in 3000:
 		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.RIGHT, randf_range(-0.6, 0.8)).rotated(Vector3.UP, randf() * TAU)
-		for point: Vector3 in _referee._flight(map.waypoints.pick_random() + Vector3.UP * 1.55, way):
+		for point: Vector3 in _referee.flight(map.waypoints.pick_random() + Vector3.UP * 1.55, way):
 			deep += 1 if point.y < map.soil_at(point.x, point.z) else 0
 	randomize()
 	check(deep == 0, "%d points below the ground" % deep)

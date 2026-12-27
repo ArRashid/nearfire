@@ -37,4 +37,5 @@ func _describe() -> Dictionary:
 		"max": NetConfig.MAX_PLAYERS,
 		"open": net.state == net.State.LOBBY,
 		"mode": String(net.mode_id),
+		"minutes": net.minutes,
 	}

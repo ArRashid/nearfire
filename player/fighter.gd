@@ -9,9 +9,16 @@ signal landed
 
 enum Role { LOCAL, BOT, REMOTE }
 enum Stance { STAND, CROUCH, PRONE }
+## On the way down at the start of some modes, in this order; NONE is on foot. See AirDrop.
+enum Drop { NONE, PLANE, FALL, GLIDE }
 
 const PITCH_LIMIT: float = 1.3
 const SNAP_DISTANCE: float = 4.0
+## The same for somebody who falls.
+const SNAP_FALLING: float = 14.0
+## Of posture(): how far to the left Drop stands in it, and all bits.
+const DROP_BITS: int = 4
+const ALL_BITS: int = 63
 const FALL_LIMIT: float = -12.0
 const HEIGHTS: Array[float] = [1.8, 1.2, 0.7]
 const EYES: Array[float] = [1.55, 1.0, 0.35]
@@ -83,6 +90,9 @@ var healing: bool = false
 ## Wish to sprint; it only works while running forward upright.
 var sprinting: bool = false
 var driving: bool = false
+## Change it with set_drop. While it is not NONE, airdrop moves the body.
+var drop: Drop = Drop.NONE
+var airdrop: AirDrop
 var health: int = Referee.MAX_HEALTH
 var alive: bool = true
 var look_of: PlayerLook = PlayerLook.new()
@@ -243,9 +253,39 @@ func _parked_around(at: Vector3) -> Array[RID]:
 	return found
 
 
-## One number for the network: stance, plus 4 while aiming and 8 while driving.
+## One number for the network: stance, plus 4 while aiming, 8 while driving and 16 times drop.
 func posture() -> float:
-	return float(stance + (4 if aiming else 0) + (8 if driving else 0))
+	return float(stance + (4 if aiming else 0) + (8 if driving else 0) + (drop << DROP_BITS))
+
+
+## What a posture from another device says about the way down.
+static func drop_in(sent: float) -> Drop:
+	return (clampi(int(sent), 0, ALL_BITS) >> DROP_BITS) as Drop
+
+
+func is_dropping() -> bool:
+	return drop != Drop.NONE
+
+
+func set_drop(new_drop: Drop) -> void:
+	if new_drop == drop:
+		return
+	drop = new_drop
+	wants_jump = false
+	_jump_wait = 0.0
+	if drop != Drop.NONE:
+		set_stance(Stance.STAND)
+		aiming = false
+		sprinting = false
+	model.set_drop(drop)
+
+
+## The host puts somebody on the ground who did not come down by themselves.
+func put_down(at: Vector3) -> void:
+	position = at
+	_target = at
+	velocity = Vector3.ZERO
+	set_drop(Drop.NONE)
 
 
 func _fits(feet: Vector3, height: float, radius: float) -> bool:
@@ -277,6 +317,7 @@ func die(from: Vector3 = Vector3.INF) -> void:
 	sprinting = false
 	if driving:
 		set_driving(false)
+	set_drop(Drop.NONE)
 	model.set_alive(false, from)
 
 
@@ -284,6 +325,7 @@ func respawn(at: Transform3D) -> void:
 	alive = true
 	health = Referee.MAX_HEALTH
 	set_driving(false)
+	set_drop(Drop.NONE)
 	spawn_point = at.origin
 	position = at.origin
 	_target = at.origin
@@ -298,7 +340,8 @@ func apply_snapshot(values: PackedFloat32Array) -> void:
 	yaw = values[3]
 	pitch = values[4]
 	_remote_grounded = values[5] > 0.5
-	var bits: int = clampi(int(values[6]), 0, 15)
+	var bits: int = clampi(int(values[6]), 0, ALL_BITS)
+	set_drop(drop_in(values[6]))
 	aiming = bits & 4 != 0
 	var seen: Stance = mini(bits & 3, Stance.PRONE) as Stance
 	if seen != stance or driving != (bits & 8 != 0):
@@ -311,13 +354,16 @@ func _physics_process(delta: float) -> void:
 	if role == Role.REMOTE:
 		_follow_snapshot(delta)
 	else:
-		if driving:
+		if is_dropping():
+			airdrop.move(self, delta)
+		elif driving:
 			_drive(delta)
 		else:
 			_simulate(delta)
 		_stay_in_the_world()
 		_shown_velocity = velocity
-		Net.publish_state(id, PackedFloat32Array([
+		if drop != Drop.PLANE or airdrop.ready:
+			Net.publish_state(id, PackedFloat32Array([
 			position.x, position.y, position.z, yaw, pitch, float(_grounded()), posture()]))
 	model.animate(_shown_velocity.rotated(Vector3.UP, -rotation.y), _grounded(), stance, driving, aiming, pitch,
 			health)
@@ -358,6 +404,8 @@ func _climb(direction: Vector2) -> float:
 
 
 func _grounded() -> bool:
+	if is_dropping():
+		return false
 	return _remote_grounded if role == Role.REMOTE else is_on_floor() or _stepping > 0.0
 
 
@@ -461,7 +509,7 @@ func _drive(delta: float) -> void:
 func _follow_snapshot(delta: float) -> void:
 	# Frame-rate independent easing hides the gap between snapshots.
 	var weight: float = 1.0 - exp(-remote_smoothing * delta)
-	if position.distance_to(_target) > SNAP_DISTANCE:
+	if position.distance_to(_target) > (SNAP_FALLING if is_dropping() else SNAP_DISTANCE):
 		position = _target # A respawn, not a walk.
 	var before: Vector3 = position
 	position = position.lerp(_target, weight)
@@ -500,6 +548,11 @@ func _add_name_tag(info: PlayerInfo) -> void:
 	tag.hide()
 	add_child(tag)
 	_tag = tag
+
+
+func set_tag_color(tint: Color) -> void:
+	if _tag:
+		_tag.modulate = tint
 
 
 ## Nobody carries a name around when lying dead, or on this device's own body.

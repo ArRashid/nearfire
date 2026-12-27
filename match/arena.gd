@@ -13,7 +13,7 @@ const CLOCK_ERROR: float = 0.4
 const CLOCK_AGE: int = 15
 
 var fighters: Dictionary[int, Fighter] = {}
-var mode: GameMode = GameModes.create(Net.mode_id)
+var mode: GameMode = GameModes.create(Net.mode_id, Net.minutes)
 var map: ArenaMap = GameMaps.create(Net.map_id)
 var effects: Effects = Effects.new()
 var score: ScoreBoard = ScoreBoard.new()
@@ -53,6 +53,9 @@ func _ready() -> void:
 		pad.position = entry[1]
 		add_child(pad)
 		_pads.append(pad)
+		if not mode.has_pad(entry[0]):
+			pad.set_available(false)
+			pad.hide() # Also the ring: nothing ever comes back here.
 	for spot: Vector3 in map.vehicles:
 		var vehicle: Vehicle = Vehicle.new()
 		vehicle.position = spot
@@ -74,6 +77,8 @@ func _process(delta: float) -> void:
 		time_left = maxf(time_left - delta, 0.0)
 		if before > LAST_CALL and time_left <= LAST_CALL and controller:
 			announce("One minute left")
+	if controller:
+		mode.update_view(self, delta)
 	if not Net.is_host() and controller:
 		silent_for += delta
 		controller.enabled = not _paused and not finished and silent_for < SILENCE
@@ -81,10 +86,11 @@ func _process(delta: float) -> void:
 
 func _on_match_started(order: PackedInt32Array) -> void:
 	time_left = mode.match_time
+	mode.assign(order)
 	for i: int in order.size():
 		var info: PlayerInfo = Net.roster.get(order[i])
 		if info:
-			_spawn(info, map.spawns[i % map.spawns.size()])
+			_spawn(info, map.spawns[mode.start_spawn(map, order, i)])
 	mode.set_up(self)
 	if Net.is_host():
 		referee = Referee.new()
@@ -100,11 +106,13 @@ func _spawn(info: PlayerInfo, at: Transform3D) -> void:
 		role = Fighter.Role.LOCAL
 	elif info.is_bot() and Net.is_host():
 		role = Fighter.Role.BOT
+	info.look.team = mode.team_of(info.id)
 	fighter.setup(info, role, at)
 	add_child(fighter)
 	var start: WeaponState = WeaponState.new()
-	mode.equip(start)
+	mode.equip_player(info.id, start)
 	fighter.model.set_weapon(start.current(), start.scope_item())
+	fighter.set_tag_color(mode.color_of(info))
 	fighters[info.id] = fighter
 	effects.add_body(fighter)
 	fighter.stepped.connect(func(loudness: float) -> void:
@@ -123,7 +131,7 @@ func _spawn(info: PlayerInfo, at: Transform3D) -> void:
 		var brain: BotBrain = BotBrain.new()
 		brain.arena = self
 		brain.fighter = fighter
-		brain.level = BotBrain.LEVELS[Settings.bot_level]
+		brain.level = BotLevels.of(Settings.bot_level, info.id)
 		fighter.add_child(brain)
 		_brains[info.id] = brain
 
@@ -142,7 +150,7 @@ func _take_control(fighter: Fighter) -> void:
 	sounds = OwnSounds.new()
 	sounds.controller = controller
 	add_child(sounds)
-	mode.equip(controller.weapons)
+	mode.equip_player(fighter.id, controller.weapons)
 	controller.camera.set_weapon(controller.weapons.current(), controller.weapons.scope_item())
 	controller.fired.connect(_show_muzzle.bind(fighter))
 	controller.reload_started.connect(func() -> void:
@@ -227,6 +235,9 @@ func _on_event(event: Array) -> void:
 	if event[0] == Messages.Event.MODE:
 		mode.on_told(self, event[1])
 		return
+	if event[0] == Messages.Event.ROUND:
+		score.revive_all()
+		return
 	if event[0] == Messages.Event.PAD:
 		_pads[event[1]].set_available(event[2])
 		return
@@ -240,9 +251,11 @@ func _on_event(event: Array) -> void:
 		Messages.Event.SHOT:
 			if not mine: # The own gun was already shown when it was fired.
 				_show_muzzle(event[2], event[3], fighter)
-				if mode.are_enemies(Net.my_id(), fighter.id):
+				if mode.reveals_others and mode.are_enemies(Net.my_id(), fighter.id):
 					_hud.combat.mark_shot(fighter.position)
 			_show_bullets(event[2], event[3], event[4], fighter)
+			for brain: BotBrain in _brains.values():
+				brain.on_shot(fighter)
 		Messages.Event.THROWN:
 			fighter.model.throw_arm()
 			effects.play_at(fighter.position + Vector3.UP * 1.4, Effects.SWISHES.pick_random(), -8.0)
@@ -257,9 +270,14 @@ func _on_event(event: Array) -> void:
 			effects.heal_body(fighter)
 			if mine:
 				controller.respawned()
-				mode.equip(controller.weapons)
+				mode.equip_player(fighter.id, controller.weapons)
 				_hand_weapon(fighter, controller.weapons.current(), controller.weapons.scope_item())
 				_hud.combat.hide_death()
+			else:
+				var start: WeaponState = WeaponState.new()
+				mode.equip_player(fighter.id, start)
+				_hand_weapon(fighter, start.current(), start.scope_item())
+			mode.on_spawned(self, fighter.id)
 		Messages.Event.WEAPON:
 			if mine and not controller.confirm_weapon(event[2]):
 				return # The answer to an earlier swap.
@@ -437,6 +455,7 @@ func _on_died(victim: Fighter, killer_id: int, weapon: int) -> void:
 		controller.died()
 		_hud.close_bag()
 		_hud.combat.show_death(killer_id)
+	mode.on_died(self, victim.id, killer_id, weapon)
 	if controller.viewed == victim and not mode.respawns:
 		get_tree().create_timer(MOURNING).timeout.connect(func() -> void:
 			if is_inside_tree() and not finished and controller.viewed == victim:
@@ -451,7 +470,7 @@ func watch_next() -> void:
 	var from: int = ids.find(controller.viewed.id)
 	for step: int in range(1, ids.size() + 1):
 		var next: Fighter = fighters[ids[(from + step) % ids.size()]]
-		if next.alive and next != controller.viewed:
+		if next.alive and next != controller.viewed and mode.can_watch(self, controller.fighter.id, next.id):
 			controller.watch(next)
 			_hud.combat.hide_death()
 			return

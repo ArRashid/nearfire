@@ -18,6 +18,9 @@ const SMOKE: Color = Color("3a3734")
 const FIRE: Color = Color("f07a1e")
 const BLOOD: Color = Color("5a1410")
 const BLOOD_MIST: Color = Color("86201a")
+## The lamp on the bomb, and paint sprayed on the ground.
+const BOMB_LAMP: Color = Color("ff2a1c")
+const SPRAY: Color = Color(0.93, 0.9, 0.82, 0.55)
 const SPLINTER: Color = Color("a08560")
 ## The thin line of air a bullet leaves.
 const TRAIL: Color = Color("e6e2d8")
@@ -30,6 +33,12 @@ const MOODS: Dictionary[StringName, Array] = {
 	&"city": ["sky", Color("ffedd0"), 2.15, Vector3(-46.0, 24.0, 0.0), Color("a9b4c2"), 0.85, 1.0],
 	&"dusk": ["sky_dusk", Color("ff9a52"), 2.6, Vector3(-13.0, -150.0, 0.0), Color("7d7a8c"), 0.55, 0.45],
 }
+## The land around a map, seen from a plane: picture, tint, share of woods, and whether it is a city.
+const LAND_AROUND: Dictionary[StringName, Array] = {
+	&"day": ["grass", Color(0.62, 0.64, 0.42), 1.0, false], &"desert": ["sand", Color(0.9, 0.84, 0.8), 0.0, false],
+	&"city": ["asphalt", Color(0.6, 0.6, 0.58), 0.0, true], &"dusk": ["asphalt", Color(0.5, 0.45, 0.45), 0.0, false],
+}
+const FAR_WOOD: Color = Color("2c3a20")
 ## Metres one picture covers.
 const SURFACE_SIZE: Dictionary[StringName, float] = {
 	&"grass": 3.0, &"dirt": 3.0, &"plaster": 2.5, &"brick": 2.0, &"floor": 2.2, &"roof": 2.5,
@@ -188,6 +197,13 @@ const LEAF_SHEETS: Dictionary[String, Vector2] = {
 	"pine_leaves": Vector2(1.35, 0.05), "broad_leaves": Vector2(1.1, 0.09), "plants_leaves": Vector2(1.15, 0.07),
 }
 
+## What uniforms of the two teams are dyed with, and how much of it they take on.
+const TEAM_DYES: Array[Color] = [Color(0.34, 0.52, 0.98), Color(1.0, 0.56, 0.24)]
+const TEAM_SHARE: float = 0.8
+## Flags and armbands of the teams, and of nobody.
+const TEAM_CLOTH: Array[Color] = [Color(0.10, 0.21, 0.44), Color(0.60, 0.30, 0.13)]
+const NO_TEAM_CLOTH: Color = Color(0.62, 0.62, 0.57)
+
 static var _cloth: Dictionary[int, ShaderMaterial] = {}
 static var _dressed: Dictionary[String, Material] = {}
 static var _painted: Dictionary[String, ShaderMaterial] = {}
@@ -314,9 +330,10 @@ static func surface(name: StringName, moving: bool = false) -> StandardMaterial3
 	return _surfaces[name]
 
 
-## A soldier's skin and gear, with the uniform dyed as chosen.
+## A soldier's skin and gear, with the uniform dyed as chosen. In a team it takes on most of
+## the team's colour.
 static func cloth(look: PlayerLook) -> ShaderMaterial:
-	var key: int = look.body * 100 + look.uniform
+	var key: int = look.body * 100 + look.uniform + (look.team + 1) * 10000
 	if not _cloth.has(key):
 		var paint: ShaderMaterial = ShaderMaterial.new()
 		paint.shader = _shader(CLOTH_SHADER)
@@ -327,6 +344,8 @@ static func cloth(look: PlayerLook) -> ShaderMaterial:
 		paint.set_shader_parameter("spots", _spot_picture())
 		for i: int in 3:
 			var dye: Color = uniform[i + 1] if uniform.size() > i + 1 else uniform[1]
+			if look.team >= 0:
+				dye = dye.lerp(TEAM_DYES[look.team] * (0.6 + 0.4 * dye.get_luminance()), TEAM_SHARE)
 			paint.set_shader_parameter(["cloth", "dark", "brown"][i], Vector3(dye.r, dye.g, dye.b))
 		_cloth[key] = paint
 	return _cloth[key]

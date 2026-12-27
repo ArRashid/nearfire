@@ -47,6 +47,7 @@ func host() -> Error:
 	if error == OK:
 		Net.set_mode(Settings.game_mode)
 		Net.set_map(Settings.game_map)
+		Net.set_minutes(Settings.match_minutes)
 		_responder = LanResponder.new()
 		_responder.net = Net
 		add_child(_responder)
@@ -86,7 +87,7 @@ func _open_match() -> void:
 	var trip: int = _trip
 	var started: int = Time.get_ticks_msec()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	loading.open(GameModes.create(Net.mode_id), Net.map_id)
+	loading.open(GameModes.create(Net.mode_id, Net.minutes), Net.map_id)
 	await _frames(3)
 	if trip != _trip:
 		return

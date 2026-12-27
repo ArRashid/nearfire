@@ -34,7 +34,9 @@ const BARRELS: Array[Vector3] = [Vector3(10.0, 0.0, 7.0), Vector3(-4.0, 0.0, 10.
 
 func _init() -> void:
 	half = 20.0
+	bomb_sites = [Vector3(-5.0, 0.0, -10.0), Vector3(12.0, 0.0, -7.5)]
 	bot_pads = 5
+	points = [Vector3(6.0, 0.0, 9.0), Vector3(-1.3, 0.0, 1.3), Vector3(-6.0, 0.0, -9.0)]
 	vehicles = [Vector3(17.0, 0.0, -11.0), Vector3(-17.0, 0.0, 11.0)]
 	pads = [
 		[Weapon.Id.MARKSMAN, Vector3(0.0, 0.0, 0.0)],

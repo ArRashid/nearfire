@@ -29,6 +29,15 @@ const SEAT: Vector3 = Vector3(-0.42, 0.24, 0.52)
 ## Middle and half width of its steering wheel.
 const WHEEL: Vector3 = Vector3(-0.42, 1.1, 0.2)
 const WHEEL_GRIP: float = 0.17
+## In the air: the left hand beside the head while falling, and at the lines of the parachute,
+## seen from the feet with the skeleton looking along +z. The right one is its mirror image.
+const SPREAD: Vector3 = Vector3(0.6, 1.72, 0.12)
+const AT_LINES: Vector3 = Vector3(0.2, 1.98, 0.06)
+## Radians a falling body lies forward, and how far it leans with the way it steers per m/s.
+const FALL_TILT: float = 1.15
+const AIR_LEAN: float = 0.035
+## Metres from the feet to the middle of the body.
+const MIDDLE: float = 0.95
 ## Weapon on the back, muzzle down; the skeleton looks along +z.
 const SLUNG: Basis = Basis(Vector3(0.87, 0.5, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(-0.5, 0.87, 0.0))
 const SLUNG_AT: Vector3 = Vector3(-0.02, -0.2, -0.2)
@@ -81,6 +90,9 @@ var _glance_to: float = 0.0
 var _next_glance: float = randf_range(2.0, 6.0)
 var _look: PlayerLook
 var _driving: bool = false
+var _drop: Fighter.Drop = Fighter.Drop.NONE
+## How the body lies in the air.
+var _air_tilt: Vector2 = Vector2.ZERO
 var _aiming: bool = false
 var _hurt: bool = false
 var _grounded: bool = true
@@ -300,6 +312,18 @@ func set_alive(alive: bool, from: Vector3 = Vector3.INF) -> void:
 	_fall_turn = clampf(turn, -1.3, 1.3) * 0.85 + randf_range(-0.25, 0.25)
 
 
+## In the plane nobody is seen; falling and hanging have their own poses.
+func set_drop(drop: Fighter.Drop) -> void:
+	_drop = drop
+	visible = drop != Fighter.Drop.PLANE
+	_falling = 0.0
+	_rig.hanging = drop != Fighter.Drop.NONE
+	if not _rig.hanging:
+		_rig.grips.clear()
+	elif _rig.grips.is_empty():
+		_rig.grips = [SPREAD, SPREAD * Vector3(-1.0, 1.0, 1.0)]
+
+
 ## Pick the legs from how the character really moves, so it works for local, bot
 ## and remote characters without sending animation over the network.
 func animate(local_velocity: Vector3, grounded: bool, stance: Fighter.Stance = Fighter.Stance.STAND,
@@ -384,6 +408,7 @@ func _move_bones(delta: float) -> void:
 	_lie(step)
 	_body.basis = _slope * Basis(Vector3.UP, PI + _leg_turn)
 	_body.position = SEAT * _moves.shares[Moves.State.DRIVE]
+	_hang(step)
 	_tree.advance(step)
 	_skeleton.advance(step)
 	if _lost >= 0.0:
@@ -440,7 +465,7 @@ func _turn_hips(delta: float) -> void:
 		_leg_turn = lerpf(_leg_turn, _fall_turn, 1.0 - exp(-9.0 * delta))
 		return
 	var wanted: float = _moves.hip_turn
-	if _driving or _stance == Fighter.Stance.PRONE:
+	if _driving or _drop or _stance == Fighter.Stance.PRONE:
 		wanted = 0.0
 		_turning_round = false
 	elif _moves.going < 0.3:
@@ -455,6 +480,30 @@ func _turn_hips(delta: float) -> void:
 	_hips_yaw = _last_yaw
 	var turn: float = lerpf(_leg_turn, wanted, 1.0 - exp(-(7.0 if _turning_round else 11.0) * delta))
 	_leg_turn = move_toward(_leg_turn, turn, HIP_PACE * delta)
+
+
+## Falling on the belly, then upright below the parachute.
+func _hang(delta: float) -> void:
+	var wanted: Vector2 = Vector2.ZERO
+	if _drop != Fighter.Drop.NONE:
+		wanted = Vector2(_going.z, -_going.x) * AIR_LEAN
+		var hand: Vector3 = AT_LINES
+		if _drop == Fighter.Drop.FALL:
+			wanted.x -= FALL_TILT
+			hand = SPREAD
+		hand = _rig.grips[0].lerp(hand, 1.0 - exp(-6.0 * delta))
+		_rig.grips = [hand, hand * Vector3(-1.0, 1.0, 1.0)]
+	_air_tilt = _air_tilt.lerp(wanted, 1.0 - exp(-(5.0 if _drop else 12.0) * delta))
+	if _air_tilt.length_squared() < 0.0001:
+		return
+	var lie: Basis = Basis(Vector3.RIGHT, _air_tilt.x) * Basis(Vector3.BACK, _air_tilt.y)
+	_body.basis = lie * _body.basis
+	_body.position += (Vector3.UP - lie.y) * MIDDLE
+
+
+## How the body hangs, for the parachute above it.
+func air_tilt() -> Vector2:
+	return _air_tilt
 
 
 ## Somebody lying follows the ground from head to feet.
@@ -534,7 +583,7 @@ func _place_upper_body(skeleton: Skeleton3D, delta: float, to_body: Basis) -> Tr
 	_loose = lerpf(_loose, LOOSE[_hold], ease)
 	var on_stock: bool = not one_hand and (_hold == Hold.AIM or _hold == Hold.PRONE)
 	_cheek = lerpf(_cheek, CHEEK if on_stock else 0.0, ease)
-	var weight: float = 0.0 if _driving else _rig.strength
+	var weight: float = 0.0 if _driving or _drop else _rig.strength
 	var aim_yaw: float = -_leg_turn # In the space of the skeleton.
 	var bent: Vector3 = to_body * _bent
 	var chest: Basis = Basis.IDENTITY
@@ -576,6 +625,8 @@ func _place_upper_body(skeleton: Skeleton3D, delta: float, to_body: Basis) -> Tr
 			+ Vector3(0.0, breath - _lowered * 0.5 - dip * 0.05 - _limp_arm * 0.05, _kick * 0.045)))
 	if _lost >= 0.0:
 		return _weapon.transform
+	if _drop:
+		return Transform3D(SLUNG, neck + SLUNG_AT)
 	if not _alive or _driving or _rig.strength >= 1.0:
 		return held
 	# The hands are busy with something else, so the weapon hangs on the back.

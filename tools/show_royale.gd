@@ -13,6 +13,7 @@ func _initialize() -> void:
 	await process_frame
 	root.get_node("Flow").quick = true
 	root.get_node("Settings").file = "user://royale_%s.cfg" % _shot_name
+	load("res://modes/battle_royale.gd").skip_drop = true
 	root.get_node("Net").start_solo("Me", 7, &"battle_royale", &"village")
 	await create_timer(1.5).timeout
 	_arena = current_scene

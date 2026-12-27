@@ -17,6 +17,8 @@ void fragment() { COLOR.a *= mix(0.12, 1.0, smoothstep(0.22, 0.72, length(UV - 0
 
 var _arena: Arena
 var small_map: ZoneMap = ZoneMap.new()
+## Signs over the objectives; modes fill them.
+var objectives: ObjectiveMarks = ObjectiveMarks.new()
 
 var _status: StatusPanel = StatusPanel.new()
 var _compass: Compass = Compass.new()
@@ -53,7 +55,7 @@ func _ready() -> void:
 	pain.shader = Shader.new()
 	pain.shader.code = PAIN_SHADER
 	_damage.material = pain
-	for cover: Control in [_scope, _damage, _aim, _marks]:
+	for cover: Control in [_scope, _damage, objectives, _aim, _marks]:
 		cover.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(cover)
 		cover.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -84,6 +86,7 @@ func _ready() -> void:
 func start(arena: Arena) -> void:
 	_arena = arena
 	_marks.arena = arena
+	_feed.mode = arena.mode
 	small_map.half = arena.map.half
 	small_map.plans = arena.map.plans
 	small_map.covers = arena.map.covers
@@ -158,9 +161,9 @@ func show_death(killer: int) -> void:
 		_death.text = "Eliminated"
 	else:
 		_death.text = "Caught in your own blast" if own else "Eliminated by %s" % _name(killer)
-	if not _arena.mode.respawns:
-		var alive: int = _arena.fighters.values().filter(func(f: Fighter) -> bool: return f.alive).size()
-		_death.text += "\nPlace %d of %d" % [alive + 1, _arena.fighters.size()]
+	var note: String = _arena.mode.death_note(_arena)
+	if note:
+		_death.text += "\n" + note
 	_death.show()
 	_stop_progress()
 	_marks.clear_hurts()
@@ -189,7 +192,8 @@ func _process(delta: float) -> void:
 	_damage.color.a = maxf(_pain * 0.6, hurt * (0.42 + 0.14 * sin(_clock * 7.0)))
 	_prompt.text = controller.prompt + ("  [E]" if controller.prompt and me.alive \
 			and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "")
-	_status.show_status(_arena.mode.status(_arena.score, me.id), _arena.time_left, _arena.mode.news_line())
+	_status.show_bars(_arena.mode.status_bars(me.id))
+	_status.show_status(_arena.mode.status(_arena.score, me.id), _arena.mode.clock(_arena), _arena.mode.news_line())
 	if _arena.silent_for > Arena.SILENCE:
 		say("Waiting for the host... %d s" % ceili(maxf(NetConfig.PATIENCE - _arena.silent_for, 0.0)))
 	elif _arena.silent_for > WEAK:
@@ -215,12 +219,21 @@ func _draw_aim() -> void:
 		# The sights of the weapon show the place; this is only the paint on the front one.
 		_aim.draw_circle(middle, 3.4, Color(0.0, 0.0, 0.0, 0.45), true, -1.0, true)
 		_aim.draw_circle(middle, 2.3, color, true, -1.0, true)
-	elif not controller.fighter.driving:
+	elif not controller.fighter.driving and not controller.fighter.is_dropping():
 		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			var from: Vector2 = middle + way * (_spread + 5.0)
 			_aim.draw_line(from, from + way * 12.0, Color(0.0, 0.0, 0.0, 0.5), 5.0)
 			_aim.draw_line(from, from + way * 12.0, color, 2.5)
 		_aim.draw_circle(middle, 2.0, color)
+
+
+## For modes: a bar in the middle that fills in some seconds.
+func show_progress(seconds: float, color: Color) -> void:
+	_run_progress(seconds, color)
+
+
+func stop_progress() -> void:
+	_stop_progress()
 
 
 func _run_progress(seconds: float, color: Color) -> void:
@@ -243,6 +256,13 @@ func _show_places(viewed: Fighter, delta: float) -> void:
 	_compass.show_yaw(viewed.yaw)
 	small_map.me = Vector2(viewed.position.x, viewed.position.z)
 	small_map.yaw = viewed.yaw
+	small_map.friends.clear()
+	if _arena.mode.teams > 0:
+		var me: int = _arena.controller.fighter.id
+		small_map.friend_color = UiTheme.TEAM_COLORS[_arena.mode.team_of(me)]
+		for other: Fighter in _arena.fighters.values():
+			if other != viewed and other.alive and not _arena.mode.are_enemies(me, other.id):
+				small_map.friends.append(Vector2(other.position.x, other.position.z))
 	for spot: Vector2 in small_map.shots.keys():
 		small_map.shots[spot] -= delta / SHOT_MARK_TIME
 		if small_map.shots[spot] <= 0.0:

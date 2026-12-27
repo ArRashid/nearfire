@@ -1,0 +1,7 @@
+* Team Deathmatch, Domination, Arms Race and Bomb: new game modes
+* Battle Royale: no names over heads, no shots on the small map, landed on the map
+* Bots: five levels and Mixed, hear shots and take cover
+* Choose how long a match lasts, 5 to 30 minutes
+* Map pictures in the chooser
+* Repaired installation package
+* Everybody in a match needs this version

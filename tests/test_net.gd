@@ -189,11 +189,18 @@ func test_mode_reaches_clients() -> void:
 	equal(ann.mode_id, GameModes.DEFAULT, "a client cannot choose")
 	host.set_mode(OTHER)
 	await until(func() -> bool: return ann.mode_id == OTHER, "change arrives")
+	equal(ann.minutes, 0, "usual length")
+	host.set_minutes(7)
+	equal(host.minutes, 0, "a length that is not offered is refused")
+	ann.set_minutes(20)
+	equal(ann.minutes, 0, "a client cannot choose the length")
+	host.set_minutes(20)
+	await until(func() -> bool: return ann.minutes == 20, "length arrives")
 	host.start_match()
 	equal(host.state, host.State.LOBBY, "still waiting for ready")
 	var reasons: Array[String] = []
 	ann.session_ended.connect(func(reason: String) -> void: reasons.append(reason))
-	ann._receive_roster([], &"from_the_future", GameMaps.DEFAULT)
+	ann._receive_roster([], &"from_the_future", GameMaps.DEFAULT, 0)
 	await until(func() -> bool: return reasons.size() == 1, "a mode this version lacks is explained")
 	GameModes._modes.erase(OTHER)
 
@@ -243,3 +250,16 @@ func test_a_long_gap_does_not_end_the_match() -> void:
 	await tree.create_timer(GAP).timeout # The repeats of ENet arrive as well.
 	equal(told, [[1], [2], [3]], "everything once and in order")
 	wifi.queue_free()
+
+
+func test_discovery_answer_includes_the_match_length() -> void:
+	var host: Node = _make_net()
+	check(host.host_game("Host", PORT) == OK, "host opens")
+	host.set_minutes(15)
+	var responder: Node = LanResponder.new()
+	responder.net = host
+	var body: Dictionary = responder._describe()
+	check(body is Dictionary, "a dictionary")
+	equal(body["minutes"], 15, "the answer carries the length")
+	equal(body["mode"], String(host.mode_id), "and the mode")
+	responder.queue_free()

@@ -9,6 +9,8 @@ const MARK_BODY: AudioStream = preload("res://assets/audio/mark_body.wav")
 const MARK_HELMET: AudioStream = preload("res://assets/audio/mark_helmet.wav")
 const MARK_KILL: AudioStream = preload("res://assets/audio/mark_kill.wav")
 const SILENT: float = -60.0
+## The air that rushes by: m/s at which it is loudest.
+const WIND_FULL: float = 26.0
 ## Seconds of running until out of breath, and until it is back.
 const TIRED_AFTER: float = 9.0
 const RESTED_AFTER: float = 7.0
@@ -21,6 +23,8 @@ var controller: LocalController
 
 var _heart: AudioStreamPlayer
 var _breath: AudioStreamPlayer
+## Null while the recording is not there.
+var _wind: AudioStreamPlayer
 var _marks: Array[AudioStreamPlayer] = []
 var _gear: Array[AudioStream] = Effects.load_set("gear", 3)
 var _tired: float = 0.0
@@ -32,6 +36,8 @@ var _clock: float = 0.0
 func _ready() -> void:
 	_heart = _add_loop("heartbeat")
 	_breath = _add_loop("breath")
+	if ResourceLoader.exists(LOOPS % "wind_fall"):
+		_wind = _add_loop("wind_fall")
 	for i: int in 3:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.bus = &"Effects"
@@ -93,6 +99,11 @@ func _process(delta: float) -> void:
 	if not me.alive or controller.holding_breath:
 		panting = 0.0
 	_fade(_breath, lerpf(-34.0, -12.0, panting) if panting > 0.35 else SILENT, delta)
+	if _wind:
+		var rush: float = clampf(me.velocity.length() / WIND_FULL, 0.0, 1.0)
+		var falls: bool = me.drop == Fighter.Drop.FALL or me.drop == Fighter.Drop.GLIDE
+		_fade(_wind, lerpf(-26.0, -5.0, rush) if falls else SILENT, delta * 1.5)
+		_wind.pitch_scale = 0.8 + 0.3 * rush
 	_echo.wet = lerpf(_echo.wet, _wanted_echo, 1.0 - exp(-4.0 * delta))
 
 

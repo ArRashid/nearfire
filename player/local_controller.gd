@@ -99,6 +99,9 @@ func _ready() -> void:
 
 ## Every button of the touch layout, and the keys, end up here.
 func press(id: StringName) -> void:
+	if fighter.is_dropping() and _can_act() and (id == &"jump" or id == ControlCatalog.INTERACT):
+		fighter.wants_jump = true # Out of the plane, or the parachute.
+		return
 	if viewed != fighter and enabled:
 		if id == ControlCatalog.FIRE or id == ControlCatalog.FIRE_LEFT:
 			arena.watch_next()
@@ -170,6 +173,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var keys: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	fighter.wish = keys if keys else touch.move
+	if arena.mode.is_busy(fighter.id):
+		fighter.wish = Vector2.ZERO
 	_read_keys()
 	_search_clock -= delta
 	if _search_clock <= 0.0:
@@ -177,9 +182,11 @@ func _physics_process(delta: float) -> void:
 		_look_for_things()
 	if fighter.sprinting and fighter.wish.y > -0.3:
 		_set_sprint(false) # Letting go of the stick ends the sprint.
-	if fighter.driving:
+	if fighter.driving or fighter.is_dropping():
 		return
 	_find_aim_point()
+	if arena.mode.is_busy(fighter.id):
+		return
 	_pull_trigger()
 
 
@@ -272,7 +279,7 @@ func use_slot(index: int) -> void:
 
 
 func arrange(move: WeaponState.Move, a: int = 0, b: int = 0) -> void:
-	if not _can_fight():
+	if not _can_fight() or not arena.mode.can_arrange:
 		return
 	if move >= WeaponState.Move.DROP_GUN:
 		_dropped_at = fighter.position
@@ -290,7 +297,7 @@ func interact() -> void:
 
 
 func _throw() -> void:
-	if weapons.grenades <= 0 or _now < _next_throw:
+	if weapons.grenades <= 0 or _now < _next_throw or arena.mode.is_busy(fighter.id):
 		return
 	_next_throw = _now + THROW_PAUSE
 	weapons.grenades -= 1
@@ -393,6 +400,20 @@ func receive_bag(data: Array) -> void:
 	bag_changed.emit()
 
 
+## Like Referee.rearm, at once on this device. The bag from the host follows.
+func rearm() -> void:
+	var shots: int = weapons.shots
+	weapons.reset()
+	arena.mode.equip_player(fighter.id, weapons)
+	weapons.shots = shots
+	weapons._swapped_at = _now + WeaponState.SWAP_TIME
+	_trigger_until = -1.0
+	_swaps_asked = 0
+	_set_zoom(PlayerCamera.Zoom.NONE)
+	swapped.emit()
+	bag_changed.emit()
+
+
 func died() -> void:
 	_set_zoom(PlayerCamera.Zoom.NONE)
 	camera.set_driving(false)
@@ -408,6 +429,10 @@ func watch(other: Fighter) -> void:
 
 
 func respawned() -> void:
+	if viewed != fighter:
+		viewed = fighter
+		camera.reparent(fighter, false)
+		prompt = ""
 	weapons.reset()
 	_recoil = Vector2.ZERO
 	_trigger_until = -1.0
@@ -440,6 +465,9 @@ func stop_driving() -> void:
 func _look_for_things() -> void:
 	prompt = ""
 	_offer = []
+	if fighter.is_dropping():
+		prompt = fighter.airdrop.offer(fighter)
+		return
 	if fighter.driving:
 		prompt = "Get out"
 		return
@@ -479,19 +507,26 @@ func _look_for_things() -> void:
 			nearest = distance
 			_offer = [Messages.Action.VEHICLE, i]
 			prompt = "Drive"
+	var use: String = arena.mode.offer(fighter)
+	if use: # What the match is about comes first.
+		_offer = [Messages.Action.USE]
+		prompt = use
 
 
-## Names stay out of the lens, and of the far distance.
+## Names stay out of the lens, of the far distance, and of modes in which people hide.
 func _show_names() -> void:
 	for other: Fighter in arena.fighters.values():
-		other.show_name(camera.zoom != PlayerCamera.Zoom.SCOPE and other != viewed
-				and viewed.position.distance_to(other.position) < NAME_SIGHT)
+		other.show_name(arena.mode.shows_name(fighter.id, other.id) and camera.zoom != PlayerCamera.Zoom.SCOPE and other != viewed
+				and (viewed.position.distance_to(other.position) < NAME_SIGHT
+				or not arena.mode.are_enemies(fighter.id, other.id)))
 
 
 ## Buttons that cannot do anything right now are not there.
 func _show_state() -> void:
 	for id: StringName in ControlCatalog.ICONS:
 		var usable: bool = not fighter.driving or DRIVING_CONTROLS.has(id)
+		if fighter.is_dropping():
+			usable = id == ControlCatalog.JOYSTICK or id == &"jump" and not prompt.is_empty()
 		if viewed != fighter: # Only watching.
 			usable = id == ControlCatalog.FIRE
 		match id:
@@ -502,6 +537,8 @@ func _show_state() -> void:
 			ControlCatalog.SHOULDER_AIM:
 				# From the eyes it would be a second button for the same thing.
 				usable = usable and (camera.is_third_person() or not touch.layout.items[&"scope"].enabled)
+			&"swap":
+				usable = usable and weapons.next_slot() != weapons.slot
 			&"grenade":
 				usable = usable and fighter.alive and weapons.grenades > 0
 			&"heal":
@@ -528,7 +565,7 @@ func _can_act() -> bool:
 
 
 func _can_fight() -> bool:
-	return _can_act() and not fighter.driving
+	return _can_act() and not fighter.driving and not fighter.is_dropping() and not arena.mode.is_busy(fighter.id)
 
 
 func _is_aiming() -> bool:

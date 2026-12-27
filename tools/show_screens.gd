@@ -1,7 +1,8 @@
 extends SceneTree
-## Saves pictures of the player screen, match, scores, bag, settings and layout editor to build/shots.
+## Saves pictures of the menus, loading screen, match, scores, bag, settings and layout editor to build/shots.
 ## Usage: godot --path . --resolution 1600x720 --script tools/show_screens.gd -- wide
-## An upright resolution such as 720x1600 shows portrait. The last word names the files.
+## An upright resolution such as 720x1600 shows portrait. The word after -- names the files.
+## A second word, menus, stops before the match.
 
 var _shot_name: String
 
@@ -23,10 +24,12 @@ func _initialize() -> void:
 	current_scene.show_screen(&"player")
 	await create_timer(0.8).timeout
 	await _shot("player")
-	root.get_node("Net").host_game("Me", 24650)
-	current_scene.show_screen(&"lobby")
-	await _shot("lobby")
-	root.get_node("Flow").leave()
+	await _show_choices()
+	await _show_lobbies()
+	await _show_loading()
+	if OS.get_cmdline_user_args().has("menus"):
+		quit()
+		return
 	root.get_node("Net").start_solo("Me", 3)
 	await create_timer(1.0).timeout
 	var arena: Node = current_scene
@@ -82,6 +85,68 @@ func _initialize() -> void:
 	await _shot("editor_buttons")
 	editor.close()
 	quit()
+
+
+func _show_choices() -> void:
+	current_scene.show_screen(&"solo")
+	await _shot("solo")
+	current_scene.show_screen(&"mode")
+	await _shot("mode")
+	current_scene.show_screen(&"map")
+	await _shot("map")
+	root.get_node("Settings").game_mode = &"battle_royale"
+	root.get_node("Settings").game_map = &"valley"
+	current_scene.show_screen(&"map")
+	await _shot("map_royale")
+	current_scene.show_screen(&"solo")
+	await _shot("solo_royale")
+
+
+## Eight players, seen by the host and by a guest of a second session in this process.
+func _show_lobbies() -> void:
+	var net: Node = root.get_node("Net")
+	net.host_game("Commander Long", 24650)
+	net.set_mode(&"battle_royale")
+	net.set_map(&"valley")
+	current_scene.show_screen(&"lobby")
+	await _shot("lobby")
+	net.set_bot_count(7)
+	await _shot("lobby_host")
+	root.get_node("Flow").leave()
+	var api: MultiplayerAPI = MultiplayerAPI.create_default_interface()
+	var stage: Node = Node.new()
+	root.add_child(stage)
+	set_multiplayer(api, stage.get_path())
+	var other: Node = load("res://network/net.gd").new()
+	other.name = "Net"
+	stage.add_child(other)
+	other.host_game("Commander Long", 24651)
+	other.set_mode(&"battle_royale")
+	other.set_map(&"valley")
+	other.set_bot_count(6)
+	net.join_game("127.0.0.1", "Me", 24651)
+	await create_timer(1.0).timeout
+	current_scene.show_screen(&"lobby")
+	await _shot("lobby_guest")
+	other.set_mode(&"team_deathmatch")
+	other.set_map(&"street")
+	await create_timer(0.3).timeout
+	await _shot("lobby_guest_changed")
+	root.get_node("Flow").leave()
+	other.leave()
+	stage.queue_free()
+	await process_frame
+
+
+func _show_loading() -> void:
+	var loading: Node = root.get_node("Flow").loading
+	for map: StringName in [&"dock", &"valley"]:
+		loading.open(load("res://modes/game_modes.gd").create(&"battle_royale" if map == &"valley" else &"free_for_all"), map)
+		loading.advance(0.6, "Loading the map")
+		await create_timer(0.5).timeout
+		await _shot("loading_%s" % map)
+	loading.close()
+	await create_timer(0.5).timeout
 
 
 func _put(fighter: Node3D, at: Vector3, yaw: float) -> void:

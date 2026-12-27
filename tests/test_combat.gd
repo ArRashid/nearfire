@@ -184,7 +184,7 @@ func test_match_ends_at_the_limit() -> void:
 
 
 func test_bots_fight_and_do_not_get_stuck() -> void:
-	Settings.bot_level = 2
+	Settings.bot_level = BotLevels.HARD
 	await _start(5, true)
 	Engine.time_scale = 4.0
 	Engine.physics_ticks_per_second = 240
@@ -208,6 +208,54 @@ func test_bots_fight_and_do_not_get_stuck() -> void:
 		check(moved[id] > 45.0, "bot %d walked only %.0f m" % [id, moved[id]])
 	print("     bots: %d eliminations in 45 s, weapons used %s" % [kills, weapons.keys()])
 	check(kills >= 5, "bots eliminate each other: %d" % kills)
+
+
+func test_bots_come_to_look_after_a_shot() -> void:
+	await _start(1)
+	var brain: BotBrain = _arena._brains[-1]
+	_put(-1, Vector3(-16.0, 0.0, 16.0))
+	_put(1, Vector3(-16.0, 0.0, 6.0))
+	brain._reset() # It thought for a moment before it was switched off.
+	brain.level = BotLevels.TABLE[BotLevels.BEGINNER]
+	brain.on_shot(_arena.fighters[1])
+	equal(brain.mode, BotBrain.Mode.PATROL, "beginners do not listen")
+	brain.level = BotLevels.TABLE[BotLevels.EXPERT]
+	_fire(1, Vector3(-16.0, 0.0, -10.0))
+	equal(brain.mode, BotBrain.Mode.SEARCH, "experts come")
+	check(brain._last_seen.distance_to(_arena.fighters[1].position) < 7.0, "to about the right place")
+
+
+func test_bots_throw_grenades() -> void:
+	await _start(1)
+	var brain: BotBrain = _arena._brains[-1]
+	var weapons: WeaponState = _arena.referee.records[-1].weapons
+	var at: Vector3 = Vector3.INF
+	for spawn: Transform3D in _arena.map.spawns: # Any two places with a free way between them.
+		for place: Vector3 in _arena.map.waypoints:
+			var away: float = place.distance_to(spawn.origin)
+			if away > 9.0 and away < 13.0 and not _arena.referee.wall_between(spawn.origin + BotBrain.EYE, place + BotBrain.EYE):
+				_put(-1, spawn.origin)
+				at = place
+	check(at.is_finite(), "a free way on the map")
+	brain._throw_at(_arena.fighters[-1].position + Vector3(1.0, 0.0, 0.0))
+	equal(weapons.grenades, 2, "never at its own feet")
+	brain._throw_at(at)
+	equal(weapons.grenades, 1, "thrown")
+	check(_arena.referee._grenades[0][2].distance_to(at) < BotBrain.THROW_MISS, "lands near the place")
+
+
+func test_every_bot_level_is_better_than_the_one_before() -> void:
+	equal(BotLevels.TITLES.size(), BotLevels.TABLE.size() + 1, "a name for each, and Mixed")
+	for i: int in range(1, BotLevels.TABLE.size()):
+		var worse: Dictionary = BotLevels.TABLE[i - 1]
+		var better: Dictionary = BotLevels.TABLE[i]
+		check(better["reaction"] < worse["reaction"] and better["error"] < worse["error"], "faster and straighter")
+		check(better["ears"] > worse["ears"] and better["view"] > worse["view"], "notices more")
+	var mixed: Array[Dictionary] = []
+	for bot: int in 5:
+		if not mixed.has(BotLevels.of(BotLevels.MIXED, -bot - 1)):
+			mixed.append(BotLevels.of(BotLevels.MIXED, -bot - 1))
+	equal(mixed.size(), 5, "five mixed bots have five levels")
 
 
 ## Not left to chance: one bot, one gun in front of it.

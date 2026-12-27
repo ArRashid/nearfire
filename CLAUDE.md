@@ -39,8 +39,7 @@ LAN arena shooter for Android, with bots. Godot 4.8, typed GDScript, mobile rend
 | Rebuild logo, icons, start picture | `python tools/build_brand.py <Barlow-ExtraBold.ttf>`; loading picture: `godot --path . --script tools/make_key_art.gd` |
 | After a map got new models or pictures | `godot --headless --path . --script tools/list_map_files.gd` |
 | Signed release | `pwsh tools/build_release.ps1` |
-| Build APK | `godot --headless --path . --export-debug GitHub build/Nearfire-debug.apk` |
-| Install on a phone | `adb install -r build/Nearfire-debug.apk` |
+| Install on a phone | `adb install -r build/Nearfire-<version>.apk`, always the signed release |
 
 ## Conventions
 
@@ -66,5 +65,7 @@ LAN arena shooter for Android, with bots. Godot 4.8, typed GDScript, mobile rend
 - Never add the feature `updater` or the permission to install apps to the preset "F-Droid".
 - Never change the app id or the release key: phones refuse updates after that.
 - Never add an asset that forbids commercial use or changes: F-Droid marks such apps.
+- Never give anybody a debug build: it has another key, and the phone then refuses every release.
+- Never publish an app that did not come from `tools/build_release.ps1`: Godot alone gives two providers one address.
 - Never commit signing keys or `export_credentials.cfg`.
 - Never trust exit code 0 from Godot alone: `ERROR:` in the output is a failure.

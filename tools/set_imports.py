@@ -46,3 +46,13 @@ for path in glob.glob("assets/touch/*.import"):
     if text != old:
         open(path, "w", encoding="utf-8", newline="\n").write(text)
         print(path)
+
+# The pictures of the maps are shown large and small, so they need mipmaps too.
+for path in glob.glob("assets/maps/*.import"):
+    old = open(path, encoding="utf-8").read()
+    text = re.sub(r"^mipmaps/generate=.*$", "mipmaps/generate=true", old, flags=re.M)
+    text = re.sub(r"^compress/mode=.*$", "compress/mode=1", text, flags=re.M)
+    text = re.sub(r"^compress/lossy_quality=.*$", "compress/lossy_quality=0.7", text, flags=re.M)
+    if text != old:
+        open(path, "w", encoding="utf-8", newline="\n").write(text)
+        print(path)

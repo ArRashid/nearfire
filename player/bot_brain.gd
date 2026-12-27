@@ -6,14 +6,7 @@ extends Node
 
 enum Mode { PATROL, CHASE, ATTACK, SEARCH, RETREAT, FLEE }
 
-## reaction in seconds, aim error in degrees, shots per burst, turn speed
-const LEVELS: Array[Dictionary] = [
-	{"reaction": 0.9, "error": 7.0, "burst": 2, "turn": 4.0},
-	{"reaction": 0.5, "error": 3.5, "burst": 4, "turn": 7.0},
-	{"reaction": 0.25, "error": 1.5, "burst": 6, "turn": 11.0},
-]
 const THINK_TIME: float = 0.15
-const FIELD_OF_VIEW: float = 1.05
 const HEARING: float = 6.0
 const LOST_TIME: float = 3.0
 const SEARCH_TIME: float = 6.0
@@ -30,12 +23,21 @@ const POOR_AIM: float = 30.0
 const STUCK_TIME: float = 0.6
 ## Metres of progress after which being stuck is forgotten.
 const FREED: float = 2.0
+## Seconds after losing sight until a grenade follows, and how far ahead a clever bot guesses.
+const THROW_AFTER: float = 0.4
+const GUESS_TIME: float = 0.8
+## Ways up to throw, in radians, and metres by which a throw may miss.
+const THROW_PITCHES: Array[float] = [-0.2, 0.0, 0.2, 0.4, 0.6]
+const THROW_MISS: float = 3.0
+## Metres from its task at which a bot is there.
+const AT_TASK: float = 1.3
 ## Bots always stand.
 const EYE: Vector3 = Vector3(0.0, 1.55, 0.0)
 
 var arena: Arena
 var fighter: Fighter
-var level: Dictionary = LEVELS[1]
+## See BotLevels.
+var level: Dictionary = BotLevels.TABLE[BotLevels.NORMAL]
 var mode: Mode = Mode.PATROL
 var target: Fighter
 
@@ -59,12 +61,26 @@ var _strafe: float = 1.0
 var _strafe_clock: float = 0.0
 var _burst_left: int = 0
 var _burst_wait: float = 0.0
+var _at_head: bool = false
+## True from seeing somebody until deciding about a grenade.
+var _may_throw: bool = false
+## Metres per second of the target, as this bot saw it.
+var _target_moves: Vector3 = Vector3.ZERO
+## Where the mode wants this bot, INF for nowhere.
+var _task: Vector3 = Vector3.INF
 
 
 func _physics_process(delta: float) -> void:
 	if not fighter.alive or not arena.referee.running:
 		fighter.wish = Vector2.ZERO
 		_reset()
+		return
+	if fighter.is_dropping():
+		fighter.airdrop.steer(fighter)
+		return
+	if arena.mode.is_busy(fighter.id):
+		fighter.wish = Vector2.ZERO
+		_path.clear()
 		return
 	_mode_time += delta
 	_seen_for = _seen_for + delta if _sees_target else 0.0
@@ -74,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		_think_clock = THINK_TIME
 		_look_around()
 		_choose_mode()
+		_ask_for_task()
 	if mode == Mode.ATTACK:
 		_fight(delta)
 	else:
@@ -90,9 +107,22 @@ func on_hurt(attacker: Fighter) -> void:
 			_enter(Mode.SEARCH)
 
 
+## A shot gives away the shooter, also to bots that are close enough to care.
+func on_shot(shooter: Fighter) -> void:
+	if mode != Mode.PATROL or _sees_target or not fighter.alive or not _is_armed() \
+			or not arena.mode.are_enemies(fighter.id, shooter.id):
+		return
+	var reach: float = minf(float(level["ears"]), arena.mode.bot_sight(true) * 1.3)
+	if fighter.position.distance_to(shooter.position) < reach and not arena.mode.is_danger(shooter.position, true):
+		target = shooter
+		_last_seen = arena.map.path_end_near(shooter.position, 5.0) # Ears are not exact.
+		_enter(Mode.SEARCH)
+
+
 func _reset() -> void:
 	target = null
 	_sees_target = false
+	_may_throw = false
 	_path.clear()
 	_tries = 0
 	mode = Mode.PATROL
@@ -110,11 +140,17 @@ func _look_around() -> void:
 		# Prefer the current target, so bots do not switch back and forth.
 		if other == target:
 			distance *= 0.7
+		if level["clever"]:
+			distance *= lerpf(0.6, 1.0, other.health / float(Referee.MAX_HEALTH))
 		if distance < best_distance and _can_see(other):
 			best = other
 			best_distance = distance
+	if _sees_target and best == null and target and level["clever"]:
+		_guess_way()
 	_sees_target = best != null
 	if best:
+		_target_moves = (best.position - _last_seen) / THINK_TIME if best == target and _seen_for > THINK_TIME else Vector3.ZERO
+		_may_throw = true
 		if best != target:
 			_seen_for = 0.0
 		target = best
@@ -123,24 +159,38 @@ func _look_around() -> void:
 		target = null
 
 
+## Somebody who ran behind a wall is probably farther along by now.
+func _guess_way() -> void:
+	var guess: Vector3 = _last_seen + _target_moves.limit_length(Fighter.SPRINT_SPEED * fighter.move_speed) * GUESS_TIME
+	if not arena.referee.wall_between(_last_seen + EYE, guess + EYE):
+		_last_seen = guess
+
+
 func _can_see(other: Fighter) -> bool:
 	var offset: Vector3 = other.position - fighter.position
 	var angle: float = absf(angle_difference(fighter.yaw, atan2(-offset.x, -offset.z)))
-	if angle > FIELD_OF_VIEW and offset.length() > HEARING:
+	if angle > float(level["view"]) and offset.length() > HEARING:
 		return false
 	return not arena.referee.wall_between(fighter.position + EYE, other.position + other.chest())
 
 
 func _choose_mode() -> void:
+	if (mode == Mode.CHASE or mode == Mode.SEARCH) and not _sees_target and _unseen_for > THROW_AFTER * 2.0 \
+			and arena.mode.bot_insists(fighter.id):
+		_enter(Mode.PATROL)
 	if arena.mode.is_danger(fighter.position):
 		if mode != Mode.FLEE:
 			_enter(Mode.FLEE)
 		return
-	var careful: bool = arena.mode.bots_careful
+	var careful: bool = _is_careful()
 	var hurt: bool = fighter.health < (WARY_HEALTH if careful else LOW_HEALTH)
 	if careful and fighter.health < HEAL_BELOW and _unseen_for > 1.5 and _weapons().medkits > 0 \
 			and not fighter.healing:
 		arena.referee.start_healing(fighter.id)
+	if _may_throw and not _sees_target and _unseen_for > THROW_AFTER and target:
+		_may_throw = false
+		if mode == Mode.CHASE and randf() < float(level["grenades"]):
+			_throw_at(_last_seen)
 	match mode:
 		Mode.FLEE:
 			_enter(Mode.PATROL)
@@ -167,6 +217,16 @@ func _choose_mode() -> void:
 				_enter(Mode.SEARCH)
 
 
+## Another task ends the patrol to the last one.
+func _ask_for_task() -> void:
+	var task: Vector3 = arena.mode.bot_task(fighter.id)
+	if task != _task and not (task.is_finite() and _task.is_finite() and task.distance_to(_task) < 1.0):
+		_task = task
+		if mode == Mode.PATROL:
+			_path.clear()
+			_rest = 0.0
+
+
 func _enter(new_mode: Mode) -> void:
 	mode = new_mode
 	_mode_time = 0.0
@@ -182,12 +242,14 @@ func _goal() -> Vector3:
 		Mode.FLEE:
 			return arena.mode.refuge()
 		Mode.RETREAT:
-			var cover: Vector3 = _cover() if arena.mode.bots_careful else Vector3.INF
+			var cover: Vector3 = _cover() if _is_careful() else Vector3.INF
 			if cover.is_finite():
 				return cover
 			var pad: int = _healing_pad()
 			if pad >= 0:
 				return arena.map.pads[pad][1]
+	if _task.is_finite():
+		return _task
 	# Patrols visit pickups half of the time, so bots use other weapons too.
 	if randf() < 0.5 or not _is_armed():
 		var pad: int = randi() % arena.map.bot_pads if _is_armed() else _nearest_gun()
@@ -221,8 +283,13 @@ func _is_worth_going(place: Vector3) -> bool:
 			and (not _is_armed() or fighter.position.distance_to(place) < arena.mode.bot_roam())
 
 
+func _is_careful() -> bool:
+	return arena.mode.bots_careful or bool(level["clever"])
+
+
+## Where no guns lie around, what one has is enough.
 func _is_armed() -> bool:
-	return _weapons().slots[0] != WeaponState.EMPTY
+	return _weapons().slots[0] != WeaponState.EMPTY or not arena.mode.has_pad(Weapon.Id.RIFLE)
 
 
 func _nearest_gun() -> int:
@@ -261,6 +328,11 @@ func _travel(delta: float) -> void:
 		_turn_to(Vector3(-sin(_watch), 0.0, -cos(_watch)) + EYE, delta * 0.3)
 		if fmod(_rest, 3.0) < delta: # Look somewhere else now and then.
 			_watch = randf() * TAU
+		return
+	if mode == Mode.PATROL and _task.is_finite() and _flat(_task - fighter.position).length() < AT_TASK:
+		_path.clear()
+		_rest = randf_range(1.0, 2.5)
+		_watch = randf() * TAU
 		return
 	if _path.is_empty():
 		_stuck = 0.0
@@ -331,7 +403,7 @@ func _fight(delta: float) -> void:
 	if target == null:
 		return
 	var offset: Vector3 = target.position - fighter.position
-	var off_angle: float = _turn_to(offset + target.chest(), delta)
+	var off_angle: float = _turn_to(offset + _aim_at(), delta)
 	_strafe_clock -= delta
 	if _strafe_clock <= 0.0 or _is_stuck(delta):
 		_strafe_clock = randf_range(0.6, 1.5)
@@ -340,7 +412,7 @@ func _fight(delta: float) -> void:
 	var forward: Vector3 = _flat(offset).normalized()
 	var wanted: float = minf(_fight_distance() * 0.47, 14.0 * arena.map.bot_reach)
 	var approach: float = clampf((offset.length() - wanted) / 4.0, -1.0, 1.0)
-	_walk((forward * approach + forward.cross(Vector3.UP) * _strafe).limit_length(), 0.85)
+	_walk((forward * approach + forward.cross(Vector3.UP) * _strafe * float(level["agility"])).limit_length(), 0.85)
 	_burst_wait -= delta
 	if _sees_target and _seen_for > float(level["reaction"]) and off_angle < 0.15 and _burst_wait <= 0.0:
 		_shoot()
@@ -349,6 +421,7 @@ func _fight(delta: float) -> void:
 func _shoot() -> void:
 	if _burst_left <= 0:
 		_burst_left = int(level["burst"])
+		_at_head = randf() < float(level["head"])
 	if _weapons().ammo() <= 0:
 		# A second weapon is faster than a reload, for bots as for people.
 		if _weapons().slot != WeaponState.PISTOL_SLOT:
@@ -357,7 +430,7 @@ func _shoot() -> void:
 			_reload()
 		return
 	var origin: Vector3 = fighter.position + EYE
-	var direction: Vector3 = origin.direction_to(target.position + target.chest())
+	var direction: Vector3 = origin.direction_to(target.position + _aim_at())
 	var error: float = deg_to_rad(float(level["error"]))
 	if arena.mode.bots_careful:
 		error *= CAREFUL_AIM + clampf((_target_distance() - SURE_AIM) / POOR_AIM, 0.0, 1.5)
@@ -367,6 +440,29 @@ func _shoot() -> void:
 		_burst_left -= 1
 		if _burst_left <= 0:
 			_burst_wait = randf_range(0.35, 0.8)
+
+
+## From the feet of the target.
+func _aim_at() -> Vector3:
+	return target.head() if _at_head else target.chest()
+
+
+## Tries some angles; no throw when none lands near the place, or one would hurt this bot.
+func _throw_at(place: Vector3) -> void:
+	if _weapons().grenades <= 0:
+		return
+	var from: Vector3 = fighter.position + EYE
+	var ahead: Vector3 = _flat(place - from).normalized()
+	var best: Vector3 = Vector3.ZERO
+	var miss: float = THROW_MISS
+	for pitch: float in THROW_PITCHES if ahead else []:
+		var way: Vector3 = (ahead * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
+		var end: Vector3 = arena.referee.flight(from, way)[-1]
+		if end.distance_to(place) < miss and end.distance_to(fighter.position) > Weapon.of(Weapon.Id.GRENADE).reach + 1.0:
+			miss = end.distance_to(place)
+			best = way
+	if best:
+		arena.referee.throw_grenade(fighter.id, best)
 
 
 func _reload() -> void:

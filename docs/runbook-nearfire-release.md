@@ -85,7 +85,9 @@ gh release create v<version> build/Nearfire-<version>.apk --notes-file fastlane/
 | Problem | Reason and fix |
 |---|---|
 | Android: "App not installed" | Signed with another key, or a debug build is installed: remove it first |
-| "Invalid package" on ColorOS after an update inside the game | Seen with 0.12.0 on ColorOS 16, cause not proven; the same file installs on plain Android 16. Install it with the browser from the release page |
+| "Invalid package" after an update inside the game | Up to 0.12.2 two providers in the manifest had the address `<app id>.fileprovider`, a fault of the Godot 4.8 export. The updater hands over its file through that address, so a phone that picks the wrong one cannot read it. Likely, but not proven on a phone. Repaired since 0.13.0 by `tools/fix_package.py`; the step to 0.13.0 itself still needs the browser on such phones |
+| "Invalid package" from the browser or Drive | Compare the size and SHA-256 with the release page: the download may be incomplete. An older version over a newer one is refused too |
+| F-Droid build | The recipe must also run `tools/fix_package.py` and `zipalign` after the export, from 0.13.0 on |
 | The game finds no update | The tag must be `v1.2.3`, the file `Nearfire-1.2.3.apk`, and the release no draft or pre-release |
 | Workflow: key or password missing | The two secrets are not set |
 

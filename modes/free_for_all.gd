@@ -2,11 +2,19 @@ class_name FreeForAll
 extends GameMode
 ## Everybody against everybody. First to the kill limit wins.
 
+const PER_MINUTE: float = 2.5
+
 var kill_limit: int = 20
 
 
 func _init() -> void:
 	title = "Free for All"
+
+
+## Longer matches need more eliminations, or they would end just as early.
+func set_minutes(minutes: int) -> void:
+	super.set_minutes(minutes)
+	kill_limit = roundi(minutes * PER_MINUTE / 5.0) * 5
 
 
 func description() -> String:

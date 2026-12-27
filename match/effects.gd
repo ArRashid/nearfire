@@ -191,11 +191,12 @@ func grenade(path: PackedVector3Array, seconds: float) -> void:
 	play_at(path[0], PIN, -4.0)
 
 
-func blast(at: Vector3) -> void:
-	_flash(at + Vector3.UP * 0.4, 4.5, 0.12)
-	_puff(at + Vector3.UP * 0.6, Vector3.UP, WorldStyle.SMOKE, 26, 1.7, 2.8, 4.5, false, 0.75)
-	_puff(at + Vector3.UP * 0.4, Vector3.UP, WorldStyle.FIRE, 34, 1.1, 0.55, 7.0, false, 0.95)
-	_puff(at, Vector3.UP, WorldStyle.EARTH, 14, 0.5, 0.9, 7.0)
+## Size 1 is a grenade.
+func blast(at: Vector3, size: float = 1.0) -> void:
+	_flash(at + Vector3.UP * 0.4, 4.5 * size, 0.12)
+	_puff(at + Vector3.UP * 0.6, Vector3.UP, WorldStyle.SMOKE, roundi(26 * size), 1.7 * size, 2.8 * sqrt(size), 4.5 * sqrt(size), false, 0.75)
+	_puff(at + Vector3.UP * 0.4, Vector3.UP, WorldStyle.FIRE, roundi(34 * size), 1.1 * size, 0.55 * size, 7.0 * sqrt(size), false, 0.95)
+	_puff(at, Vector3.UP, WorldStyle.EARTH, roundi(14 * size), 0.5 * size, 0.9 * sqrt(size), 7.0 * sqrt(size))
 	_puff(at, Vector3.UP, WorldStyle.SPARK, 14, 0.05, 0.6, 10.0, true)
 	var far: float = _distance(at)
 	play_at(at, EXPLOSION, 6.0 - far * 0.25, far / SOUND_SPEED)

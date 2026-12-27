@@ -1,6 +1,6 @@
 class_name LoadingScreen
 extends CanvasLayer
-## Covers the game while a match loads: key art, the map, a tip and how far it is.
+## Covers the game while a match loads: a picture of the map, its name, a tip and how far it is.
 ## Flow opens and closes it.
 
 const ART: String = "res://assets/brand/key_art.jpg"
@@ -47,7 +47,7 @@ func _ready() -> void:
 	all.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_back.color = UiTheme.NIGHT
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for part: Control in [_back, _art, _shade(Vector2.ZERO, Vector2(0.55, 0.0), 0.7), _shade(Vector2(0.0, 1.0), Vector2(0.0, 0.5), 0.85)]:
+	for part: Control in [_back, _art, shade(Vector2.ZERO, Vector2(0.55, 0.0), 0.7), shade(Vector2(0.0, 1.0), Vector2(0.0, 0.5), 0.85)]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		all.add_child(part)
 		part.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 
 ## Shows the start picture of the app once more and lets it fade into the menu.
 func intro() -> void:
-	_show(SPLASH, TextureRect.STRETCH_KEEP_ASPECT_CENTERED, false)
+	_show(load(SPLASH), TextureRect.STRETCH_KEEP_ASPECT_CENTERED, false)
 	# The first pictures of the menu are slow; the fade begins after them.
 	for i: int in 4:
 		await get_tree().process_frame
@@ -70,7 +70,8 @@ func intro() -> void:
 
 
 func open(mode: GameMode, map: StringName) -> void:
-	_show(ART, TextureRect.STRETCH_KEEP_ASPECT_COVERED, true)
+	var picture: Texture2D = GameMaps.preview(map)
+	_show(picture if picture else load(ART) as Texture2D, TextureRect.STRETCH_KEEP_ASPECT_COVERED, true)
 	_map.text = GameMaps.title(map).to_upper()
 	_mode.text = mode.title.to_upper()
 	_about.text = GameMaps.description(map)
@@ -95,14 +96,14 @@ func close(time: float = FADE) -> void:
 	_fade.tween_callback(_put_away)
 
 
-func _show(picture: String, stretch: TextureRect.StretchMode, with_info: bool) -> void:
+func _show(picture: Texture2D, stretch: TextureRect.StretchMode, with_info: bool) -> void:
 	if _fade:
 		_fade.kill()
 		_fade = null
 	var all: Control = _back.get_parent()
 	all.modulate.a = 1.0
 	all.mouse_filter = Control.MOUSE_FILTER_STOP
-	_art.texture = load(picture)
+	_art.texture = picture
 	_art.stretch_mode = stretch
 	for part: Node in all.get_children():
 		if part != _back and part != _art:
@@ -165,7 +166,7 @@ func _add_label(parent: Node, font_size: int, color: Color, font: Font = null) -
 
 
 ## Darkens the picture from one side, so that the text is easy to read.
-static func _shade(from: Vector2, to: Vector2, strength: float) -> TextureRect:
+static func shade(from: Vector2, to: Vector2, strength: float) -> TextureRect:
 	var tones: Gradient = Gradient.new()
 	tones.set_color(0, Color(UiTheme.NIGHT, strength))
 	tones.set_color(1, Color(UiTheme.NIGHT, 0.0))
@@ -173,7 +174,7 @@ static func _shade(from: Vector2, to: Vector2, strength: float) -> TextureRect:
 	picture.gradient = tones
 	picture.fill_from = from
 	picture.fill_to = to
-	var shade: TextureRect = TextureRect.new()
-	shade.texture = picture
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	return shade
+	var view: TextureRect = TextureRect.new()
+	view.texture = picture
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	return view

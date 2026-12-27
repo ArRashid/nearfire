@@ -7,6 +7,9 @@ const ROWS: int = 4
 const GRENADE: Texture2D = preload("res://assets/touch/icon_grenade.png")
 const HEADSHOT: Texture2D = preload("res://assets/touch/icon_target.png")
 
+## Decides the colours of the names.
+var mode: GameMode
+
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -52,7 +55,7 @@ func add(killer: PlayerInfo, victim: PlayerInfo, weapon: int, on_head: bool, min
 
 
 func _add_name(line: Node, info: PlayerInfo) -> void:
-	_add_text(line, info.name, info.look.tag_color().lightened(0.35))
+	_add_text(line, info.name, UiTheme.name_color(info, mode))
 
 
 func _add_text(line: Node, text: String, color: Color) -> void:

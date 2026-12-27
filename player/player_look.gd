@@ -34,11 +34,18 @@ const COLORS: Array[Color] = [
 ]
 const COLOR_TITLES: Array[String] = ["Blue", "Red", "Green", "Yellow", "Violet", "Orange", "Teal", "Pink"]
 const SIZE: int = 4
+## Armband: radius and height in metres, and how far down the upper arm it sits.
+const BAND_SIZE: Vector2 = Vector2(0.078, 0.085)
+const BAND_AT: float = 0.55
+
+static var _bands: Dictionary[int, CylinderMesh] = {}
 
 var body: int = 0
 var uniform: int = 0
 var finish: int = 0
 var color: int = 0
+## Set by the match in modes with teams, and never sent: the uniform shows it.
+var team: int = -1
 
 
 ## Bots get one look per place in the match.
@@ -83,7 +90,36 @@ func make_body(part: String) -> Node3D:
 			mesh.free()
 			continue
 		mesh.material_override = WorldStyle.cloth(self)
+	if team >= 0 and part == "Body":
+		_add_armbands(node.find_child("Skeleton3D", true, false))
 	return node
+
+
+## A band in the colour of the team around each upper arm.
+func _add_armbands(skeleton: Skeleton3D) -> void:
+	if not _bands.has(team):
+		var band: CylinderMesh = CylinderMesh.new()
+		band.top_radius = BAND_SIZE.x
+		band.bottom_radius = BAND_SIZE.x * 0.94
+		band.height = BAND_SIZE.y
+		band.radial_segments = 14
+		band.rings = 1
+		var paint: StandardMaterial3D = StandardMaterial3D.new()
+		paint.albedo_color = WorldStyle.TEAM_CLOTH[team]
+		paint.roughness = 0.9
+		band.material = paint
+		_bands[team] = band
+	for side: String in ["L", "R"]:
+		var arm: BoneAttachment3D = BoneAttachment3D.new()
+		arm.bone_name = side + "_UpperArm"
+		skeleton.add_child(arm)
+		var along: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(side + "_Forearm")).origin
+		var mesh: MeshInstance3D = MeshInstance3D.new()
+		mesh.mesh = _bands[team]
+		mesh.position = along * BAND_AT
+		mesh.quaternion = Quaternion(Vector3.UP, along.normalized())
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arm.add_child(mesh)
 
 
 ## Paints a weapon, but not the scope on it.

@@ -19,6 +19,11 @@ func remove_player(id: int) -> void:
 	fallen.erase(id)
 
 
+## A new round: everybody is back.
+func revive_all() -> void:
+	fallen.clear()
+
+
 func record(victim: int, killer: int) -> void:
 	if deaths.has(victim):
 		deaths[victim] += 1

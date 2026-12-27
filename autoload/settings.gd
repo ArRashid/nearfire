@@ -39,7 +39,10 @@ var quality: int = Quality.MEDIUM
 var volume: float = 0.8
 var effects_volume: float = 1.0
 var solo_bots: int = 3
-var bot_level: int = 1
+## See BotLevels.
+var bot_level: int = BotLevels.NORMAL
+## Length of a match, 0 for the usual one of the mode.
+var match_minutes: int = 0
 var game_mode: StringName = GameModes.DEFAULT
 var game_map: StringName = GameMaps.DEFAULT
 var last_address: String = ""
@@ -84,7 +87,12 @@ func load_file() -> void:
 	quality = clampi(int(config.get_value("video", "quality", Quality.MEDIUM)), 0, 2)
 	volume = clampf(float(config.get_value("audio", "volume", 0.8)), 0.0, 1.0)
 	solo_bots = clampi(int(config.get_value("match", "solo_bots", 3)), 1, NetConfig.MAX_PLAYERS - 1)
-	bot_level = clampi(int(config.get_value("match", "bot_level", 1)), 0, 2)
+	# Until 0.12 there were three levels, without Beginner before them.
+	var before: int = clampi(int(config.get_value("match", "bot_level", 1)), 0, 2) + 1
+	bot_level = clampi(int(config.get_value("match", "bot_skill", before)), 0, BotLevels.MIXED)
+	match_minutes = int(config.get_value("match", "minutes", 0))
+	if not GameModes.is_length(match_minutes):
+		match_minutes = 0
 	game_mode = StringName(str(config.get_value("match", "game_mode", GameModes.DEFAULT)))
 	if not GameModes.has(game_mode): # Saved by another version.
 		game_mode = GameModes.DEFAULT
@@ -121,7 +129,8 @@ func save() -> void:
 	config.set_value("video", "quality", quality)
 	config.set_value("audio", "volume", volume)
 	config.set_value("match", "solo_bots", solo_bots)
-	config.set_value("match", "bot_level", bot_level)
+	config.set_value("match", "bot_skill", bot_level)
+	config.set_value("match", "minutes", match_minutes)
 	config.set_value("match", "game_mode", String(game_mode))
 	config.set_value("match", "game_map", String(game_map))
 	config.set_value("player", "look", look_row)

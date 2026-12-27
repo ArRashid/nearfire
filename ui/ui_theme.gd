@@ -28,6 +28,9 @@ const MAP_GROUND: Color = Color(0.10, 0.13, 0.17, 0.72)
 const MAP_HOUSE: Color = Color(0.75, 0.78, 0.82, 0.55)
 const MAP_COVER: Color = Color(0.62, 0.66, 0.72, 0.38)
 const MAP_STORM: Color = Color(0.52, 0.56, 0.62, 0.5)
+## Teams, and something that belongs to neither.
+const TEAM_COLORS: Array[Color] = [Color("7db8ff"), Color("ff9d5c")]
+const NEUTRAL: Color = Color("d9dbd2")
 const MAP_ZONE: Color = Color(0.86, 0.9, 0.95)
 const MAP_ME: Color = Color("ffc53d")
 const MAP_SHOT: Color = Color("ff5a4f")
@@ -42,6 +45,16 @@ static func get_theme() -> Theme:
 	if _theme == null:
 		_theme = _build()
 	return _theme
+
+
+## A name in a list. Colours of players are strong and need some white, those of teams do not.
+static func name_color(info: PlayerInfo, mode: GameMode) -> Color:
+	return mode.color_of(info) if mode and mode.teams > 0 else info.look.tag_color().lightened(0.35)
+
+
+static func is_upright(node: Node) -> bool:
+	var screen: Vector2 = node.get_viewport().get_visible_rect().size
+	return screen.y > screen.x
 
 
 static func box(color: Color, radius: int = 6, margin: float = 14.0) -> StyleBoxFlat:

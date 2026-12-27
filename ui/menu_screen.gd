@@ -6,7 +6,9 @@ extends VBoxContainer
 signal navigate(screen: StringName)
 signal message(text: String)
 
-const BOT_LEVELS: Array[String] = ["Easy", "Normal", "Hard"]
+## Width of the panel in landscape, and what its own edges take of it.
+const PANEL_WIDTH: float = 560.0
+const EDGES: float = 56.0
 
 
 ## Called every time the screen becomes visible.
@@ -17,6 +19,11 @@ func enter() -> void:
 ## Called when leaving with the back button. Clean up sessions here.
 func back() -> void:
 	navigate.emit(&"home")
+
+
+## Called when the screen opens or turns: how wide the panel may be. Returns how wide it should be.
+func fit(room: float, portrait: bool) -> float:
+	return room if portrait else PANEL_WIDTH
 
 
 func add_title(text: String) -> Label:
@@ -141,57 +148,16 @@ func add_picker(text: String, options: Array[String], selected: int, on_pick: Ca
 	return func(index: int) -> void: shown.text = options[index]
 
 
-## Mode and map, and the rules in words. Compact puts both in one row without the rules.
-## on_pick runs after the choice was saved.
-func add_match_choice(on_pick: Callable = func() -> void: pass, compact: bool = false) -> VBoxContainer:
-	var box: VBoxContainer = VBoxContainer.new()
-	add_child(box)
-	var mode: Button
-	var map: Button
-	var rules: Label = Label.new()
-	rules.theme_type_variation = &"MutedLabel"
-	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rules.visible = not compact
-	var row: HBoxContainer = HBoxContainer.new()
-	box.add_child(row)
-	if not compact:
-		add_label("Mode", false, row)
-	mode = add_button("", func() -> void: pass, false, row)
-	if not compact:
-		row = HBoxContainer.new()
-		box.add_child(row)
-		add_label("Map", false, row)
-	map = add_button("", func() -> void: pass, false, row)
-	box.add_child(rules)
-	var show_choice: Callable = func() -> void:
-		mode.text = GameModes.create(Settings.game_mode).title
-		map.text = GameMaps.title(Settings.game_map)
-		rules.text = "%s\n%s: %s." % [GameModes.create(Settings.game_mode).description(),
-				GameMaps.title(Settings.game_map), GameMaps.description(Settings.game_map)]
-	var picked: Callable = func() -> void:
-		Settings.save()
-		show_choice.call()
-		on_pick.call()
-	mode.pressed.connect(func() -> void:
-		var ids: Array[StringName] = GameModes.ids()
-		Settings.game_mode = ids[(ids.find(Settings.game_mode) + 1) % ids.size()]
-		Settings.game_map = GameMaps.for_mode(Settings.game_mode)[0]
-		picked.call())
-	map.pressed.connect(func() -> void:
-		var ids: Array[StringName] = GameMaps.for_mode(Settings.game_mode)
-		Settings.game_map = ids[(ids.find(Settings.game_map) + 1) % ids.size()]
-		picked.call())
-	# Another screen may have changed the choice since.
-	visibility_changed.connect(show_choice)
-	show_choice.call()
-	return box
-
-
-func add_bot_level() -> HBoxContainer:
-	var row: HBoxContainer = add_choice("Bot level", BOT_LEVELS, Settings.bot_level,
-			func(index: int) -> void:
-				Settings.bot_level = index
-				Settings.save())
-	var button: Button = row.get_child(1)
-	visibility_changed.connect(func() -> void: button.text = BOT_LEVELS[Settings.bot_level])
+## The number of bots and how good they are, in one row.
+func add_bots(value: int, low: int, on_change: Callable) -> HBoxContainer:
+	var row: HBoxContainer = add_stepper("Bots", value, low, NetConfig.MAX_PLAYERS - 1, on_change)
+	row.add_theme_constant_override("separation", 8)
+	var level: Button
+	level = add_button(BotLevels.TITLES[Settings.bot_level], func() -> void:
+		Settings.bot_level = (Settings.bot_level + 1) % BotLevels.TITLES.size()
+		level.text = BotLevels.TITLES[Settings.bot_level]
+		Settings.save(), false, row)
+	# Another screen may have changed it since.
+	visibility_changed.connect(func() -> void: level.text = BotLevels.TITLES[Settings.bot_level])
+	row.set_meta(&"level", level)
 	return row

@@ -19,6 +19,14 @@ const FIELD_PORTRAIT: float = 58.0
 const SPEED: float = 14.0
 ## Behind the wheel.
 const DRIVE_PLACE: Vector3 = Vector3(0.0, 2.1, 0.0)
+## On the way down: metres to the camera, and what it turns around, seen from the feet.
+const AIR_DISTANCE: Dictionary[Fighter.Drop, float] = {
+	Fighter.Drop.PLANE: 30.0, Fighter.Drop.FALL: 5.0, Fighter.Drop.GLIDE: 9.5,
+}
+const AIR_PLACE: Dictionary[Fighter.Drop, Vector3] = {
+	Fighter.Drop.PLANE: Vector3.ZERO, Fighter.Drop.FALL: Vector3(0.0, 1.9, 0.0), Fighter.Drop.GLIDE: Vector3(0.0, 3.4, 0.0),
+}
+const AIR_EASE: float = 5.0
 ## Free space the camera wants beside the shoulder.
 const SIDE_ROOM: float = 0.25
 ## The right hand, seen from the eyes.
@@ -92,6 +100,10 @@ var _inside: float = 0.0
 var _focus_away: float = 0.0
 var _keeping: bool = false
 var _riding: float = 0.0
+var _way_down: Fighter.Drop = Fighter.Drop.NONE
+## 1 on the way down, and where the camera is then.
+var _flying: float = 0.0
+var _air_place: Vector3 = Vector3.ZERO
 ## Part of the way to the shoulder that is free of walls.
 var _side: float = 1.0
 var _was_through: bool = false
@@ -260,7 +272,7 @@ func lens_shift() -> Vector2:
 
 ## True in first person and while looking through a scope.
 func is_inside_head() -> bool:
-	return not _driving and (not _third_person or zoom == Zoom.SCOPE)
+	return not _driving and not _way_down and (not _third_person or zoom == Zoom.SCOPE)
 
 
 func set_pitch(pitch: float) -> void:
@@ -293,12 +305,16 @@ func _process(delta: float) -> void:
 
 
 func _update(weight: float) -> void:
+	_follow_drop(weight)
 	var inside: bool = is_inside_head()
 	var distance: float = 0.0
 	if _driving:
 		distance = DRIVE_DISTANCE
 	elif not inside:
 		distance = AIM_DISTANCE if zoom == Zoom.AIM else THIRD_PERSON_DISTANCE
+	if _way_down:
+		distance = AIR_DISTANCE[_way_down]
+		weight = minf(weight, 1.0 - exp(-AIR_EASE * get_process_delta_time()))
 	_arm.spring_length = lerpf(_arm.spring_length, distance, weight)
 	if inside and _arm.spring_length < 0.05:
 		_arm.spring_length = 0.0
@@ -312,7 +328,7 @@ func _update(weight: float) -> void:
 		_keeping = not is_equal_approx(_inside, float(inside))
 	_sunk = lerpf(_sunk, _drop, weight)
 	_riding = lerpf(_riding, 1.0 if _driving else 0.0, weight)
-	position = _place().lerp(DRIVE_PLACE, _riding)
+	position = _place().lerp(DRIVE_PLACE, _riding).lerp(_air_place, _flying)
 	if get_parent() is Fighter:
 		position.y += (get_parent() as Fighter).step_lag()
 	var wanted: float = 1.0
@@ -332,6 +348,23 @@ func _update(weight: float) -> void:
 	_camera.v_offset = _bob.y + randf_range(-1.0, 1.0) * shake_now
 	_mask.position = Vector3(_camera.h_offset, _camera.v_offset, -MASK_AWAY)
 	_mask.scale = Vector3.ONE * tan(half_field()) * MASK_AWAY
+
+
+## The view belongs to whoever carries the camera, also when that is somebody else.
+func _follow_drop(weight: float) -> void:
+	var body: Fighter = get_parent() as Fighter
+	var drop: Fighter.Drop = body.drop if body else Fighter.Drop.NONE
+	if drop != _way_down:
+		if _way_down == Fighter.Drop.NONE:
+			_flying = 1.0 # The match begins in the plane.
+			_arm.spring_length = AIR_DISTANCE[drop]
+			_air_place = AIR_PLACE[drop]
+		_way_down = drop
+		forget_focus()
+		_update_parts()
+	if _way_down:
+		_air_place = _air_place.lerp(AIR_PLACE[_way_down], 1.0 - exp(-AIR_EASE * get_process_delta_time()))
+	_flying = lerpf(_flying, 1.0 if _way_down else 0.0, weight)
 
 
 ## From the feet to the point the camera turns around.

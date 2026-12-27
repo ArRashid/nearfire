@@ -12,6 +12,7 @@ enum Action {
 	HEAL, ## nothing
 	DOOR, ## door index
 	VEHICLE, ## vehicle index, or -1 to get out
+	USE, ## nothing; the button that GameMode.offer() labelled
 }
 
 enum Event {
@@ -36,4 +37,5 @@ enum Event {
 	PLACE, ## id, position; the host refused an impossible move
 	MODE, ## Array from Referee.tell(), for GameMode.on_told()
 	CLOCK, ## seconds left in the match, tick when that was
+	ROUND, ## nothing; everybody appears again after it
 }

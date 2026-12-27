@@ -54,6 +54,13 @@ flowchart LR
 | `modes/game_modes.gd` | List of modes players can choose |
 | `modes/free_for_all.gd` | First to 20 eliminations |
 | `modes/battle_royale.gd` | One life; host picks each next circle, all devices compute the edge from the match time |
+| `modes/air_drop.gd`, `modes/drop_land.gd`, `modes/drop_view.gd` | Plane, parachute, the landing and the view |
+| `modes/team_mode.gd` | Teams: changing sides, points, colors |
+| `modes/team_deathmatch.gd` | Teams, first to the limit of eliminations |
+| `modes/domination.gd` | Teams, free points taken over and held |
+| `modes/arms_race.gd` | Teams, guns climb in steps |
+| `modes/bomb_mode.gd`, `bomb_host.gd`, `bomb_bots.gd`, `bomb_thing.gd`, `bomb_view.gd` | Teams, plant the bomb or stop it |
+| `modes/point_flag.gd` | Free points: badge, colour, state |
 | `modes/storm.gd` | Storm: when and where its parts show, fog, sun, sound; looks only |
 | `modes/storm_parts.gd` | Shaders and meshes of the storm: front, clouds, rain, dust, lightning |
 | `match/arena_map.gd` | Base of every map: start places, pads, doors, path grid |
@@ -85,6 +92,7 @@ flowchart LR
 | `controls/control_catalog.gd`, `control_layout.gd`, `control_item.gd` | Touch controls, presets, positions |
 | `controls/control_store.gd` | Three saved layouts, import and export (`user://settings_controls.json`) |
 | `controls/layout_editor.gd`, `editor_canvas.gd`, `control_inspector.gd`, `editor_history.gd` | Customize controls |
+| `player/bot_levels.gd` | How good each bot level is |
 | `player/bot_brain.gd` | Bot AI, host only; paths come from the grid in `match/arena_map.gd` |
 
 ## 🔄 Key flows
@@ -96,7 +104,7 @@ sequenceDiagram
     C->>H: discovery query (broadcast and every /24 address)
     H-->>C: name, players, open, protocol, mode
     C->>H: connect, _register(protocol, name, look)
-    H-->>C: roster, mode and map, or rejection reason
+    H-->>C: roster, mode, map and length, or rejection reason
     C->>H: ready
     H->>C: load match
     C->>H: loaded
@@ -177,6 +185,8 @@ flowchart LR
 | Need | Use |
 |---|---|
 | No respawn, other times | `respawns`, `respawn_time`, `match_time`, `pad_time` |
+| Length the host chose | `set_minutes()`; adapt what depends on it |
+| Hiding matters | `reveals_others = false`: no names, no shots on the small map |
 | Teams | `are_enemies()`; damage, bots and aim help follow it |
 | When it ends, who wins | `is_over()`, `ranking()`; `ScoreBoard.fallen` has the order of elimination |
 | Danger zone or other events | `tick()` on the host, `referee.hurt(id, 0, amount, -1)`, `referee.tell()` to `on_told()` |

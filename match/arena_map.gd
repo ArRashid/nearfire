@@ -78,6 +78,10 @@ var picture: Texture2D
 ## The loop that is always heard, a file in assets/audio.
 var air: String = "outdoors"
 var spawns: Array[Transform3D] = []
+## Modes with objectives: the middles of the points A, B and C of Domination, and of the two
+## places for the bomb, A and B. Open ground that bots reach; empty where no such mode is played.
+var points: Array[Vector3] = []
+var bomb_sites: Array[Vector3] = []
 var waypoints: Array[Vector3] = []
 var doors: Array[Door] = []
 var barrels: Array[StaticBody3D] = []
@@ -186,6 +190,19 @@ func path_end_near(place: Vector3, distance: float) -> Vector3:
 	var near: Array[Vector3] = waypoints.filter(func(point: Vector3) -> bool:
 		return point.distance_to(place) < distance)
 	return place if near.is_empty() else near.pick_random()
+
+
+## The squares of the paths of bots: all of them, the one around a place, and whether bots walk there.
+func cells() -> Rect2i:
+	return _grid.region
+
+
+func cell_of(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x / GRID_CELL), roundi(at.z / GRID_CELL))
+
+
+func is_free(cell: Vector2i) -> bool:
+	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
 
 
 func _start_grid() -> void:

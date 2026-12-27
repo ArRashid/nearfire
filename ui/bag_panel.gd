@@ -134,6 +134,9 @@ func _select(slot: BagSlot) -> void:
 	if _selected:
 		_selected.set_selected(false)
 	_selected = slot
+	if not _controller.arena.mode.can_arrange:
+		_hint.text = "In this mode the guns stay as they are."
+		return
 	if slot == null:
 		_hint.text = "Drag things, or tap one and then its new place."
 		return
